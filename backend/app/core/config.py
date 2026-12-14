@@ -24,6 +24,9 @@ class Settings(BaseSettings):
     max_upload_size_bytes: int = Field(default=20 * 1024 * 1024, gt=0, le=100 * 1024 * 1024)
     chunk_size_chars: int = Field(default=1200, gt=100, le=10000)
     chunk_overlap_chars: int = Field(default=150, ge=0, le=2000)
+    embedding_provider: str = "openai"
+    embedding_api_key: str | None = None
+    embedding_model: str = "text-embedding-3-small"
     secret_key: str = Field(
         default="local-development-only-change-me-before-deployment",
         min_length=32,
@@ -35,6 +38,8 @@ class Settings(BaseSettings):
     def validate_chunk_settings(self) -> "Settings":
         if self.chunk_overlap_chars >= self.chunk_size_chars:
             raise ValueError("chunk_overlap_chars must be smaller than chunk_size_chars")
+        if self.embedding_provider != "openai":
+            raise ValueError("Only the openai embedding provider is currently supported")
         return self
 
 
