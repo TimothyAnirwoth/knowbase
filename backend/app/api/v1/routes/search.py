@@ -2,7 +2,7 @@ import uuid
 from datetime import UTC, datetime
 
 from fastapi import APIRouter, HTTPException, status
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from app.ai.embeddings import EmbeddingError, OpenAIEmbeddingClient
 from app.api.dependencies import CurrentUser, EmbeddingsDep, SessionDep
@@ -69,9 +69,9 @@ async def embed_document(
             document_id=str(document.id),
             embedded_chunks=0,
             skipped_chunks=await session.scalar(
-                select(DocumentChunk.id)
-                .where(DocumentChunk.document_id == document.id)
-                .count()
+                select(func.count(DocumentChunk.id)).where(
+                    DocumentChunk.document_id == document.id
+                )
             )
             or 0,
             model=settings.embedding_model,
@@ -94,7 +94,9 @@ async def embed_document(
         ) from None
 
     total = await session.scalar(
-        select(DocumentChunk.id).where(DocumentChunk.document_id == document.id).count()
+        select(func.count(DocumentChunk.id)).where(
+            DocumentChunk.document_id == document.id
+        )
     )
     return EmbeddingProcessResponse(
         document_id=str(document.id),
