@@ -9,6 +9,7 @@ export type Message = { id: string; role: string; content: string; sources: { do
 type TokenPair = { access_token: string; refresh_token: string; token_type: string };
 const ACCESS = "knowbase.access";
 const REFRESH = "knowbase.refresh";
+let refreshPromise: Promise<boolean> | null = null;
 
 export const tokenStore = {
   getAccess: () => typeof window === "undefined" ? null : sessionStorage.getItem(ACCESS),
@@ -26,19 +27,28 @@ export const tokenStore = {
 };
 
 async function refreshAccess(): Promise<boolean> {
-  const refresh_token = sessionStorage.getItem(REFRESH);
-  if (!refresh_token) return false;
+  if (!refreshPromise) {
+    refreshPromise = (async () => {
+      const refresh_token = sessionStorage.getItem(REFRESH);
+      if (!refresh_token) return false;
+      try {
+        const response = await fetch(`${API_BASE}/auth/refresh`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ refresh_token }),
+        });
+        if (!response.ok) return false;
+        tokenStore.set(await response.json() as TokenPair);
+        return true;
+      } catch {
+        return false;
+      }
+    })();
+  }
   try {
-    const response = await fetch(`${API_BASE}/auth/refresh`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ refresh_token }),
-    });
-    if (!response.ok) return false;
-    tokenStore.set(await response.json() as TokenPair);
-    return true;
-  } catch {
-    return false;
+    return await refreshPromise;
+  } finally {
+    refreshPromise = null;
   }
 }
 
