@@ -67,7 +67,8 @@ async def claim_next_job() -> UUID | None:
                         DocumentProcessingJob.status == "queued",
                         and_(
                             DocumentProcessingJob.status == "processing",
-                            DocumentProcessingJob.started_at < datetime.now(UTC) - timedelta(minutes=10),
+                            DocumentProcessingJob.started_at
+                            < datetime.now(UTC) - timedelta(minutes=10),
                         ),
                     )
                 )
