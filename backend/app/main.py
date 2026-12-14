@@ -30,7 +30,10 @@ app = FastAPI(
 
 @app.middleware("http")
 async def csrf_protection(request: Request, call_next):
-    if request.method not in SAFE_METHODS:
+    if request.method not in SAFE_METHODS and (
+        request.url.path.endswith(("/auth/register", "/auth/login", "/auth/refresh", "/auth/logout"))
+        or "knowbase_access" in request.cookies
+    ):
         cookie_token = request.cookies.get("knowbase_csrf")
         header_token = request.headers.get("X-CSRF-Token")
         if (
