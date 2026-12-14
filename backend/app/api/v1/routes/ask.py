@@ -27,6 +27,19 @@ async def ask_knowledge_base(
     user: CurrentUser,
     embeddings: EmbeddingsDep,
     llm: LLMDep,
+) -> AskResponse:
+    return await _answer_question(
+        knowledge_base_id, payload, session, user, embeddings, llm
+    )
+
+
+async def _answer_question(
+    knowledge_base_id: uuid.UUID,
+    payload: AskRequest,
+    session: SessionDep,
+    user: CurrentUser,
+    embeddings: EmbeddingsDep,
+    llm: LLMDep,
     history: Sequence[dict[str, str]] = (),
 ) -> AskResponse:
     owned_id = await session.scalar(
