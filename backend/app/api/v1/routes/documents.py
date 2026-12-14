@@ -1,6 +1,8 @@
 import hashlib
 import uuid
 from pathlib import PurePath
+from zipfile import BadZipFile, ZipFile
+from io import BytesIO
 
 from fastapi import APIRouter, File, HTTPException, UploadFile, status
 from sqlalchemy import select
@@ -23,7 +25,8 @@ ALLOWED_TYPES = {
 
 
 def validate_file(filename: str, content_type: str, content: bytes) -> str:
-    extension = PurePath(filename).suffix.lower()
+    safe_name = filename.replace("\\", "/")
+    extension = PurePath(safe_name).suffix.lower()
     expected_type = ALLOWED_TYPES.get(extension)
     if expected_type is None or content_type not in {expected_type, "application/octet-stream"}:
         raise HTTPException(status_code=415, detail="Unsupported file type")
@@ -32,13 +35,23 @@ def validate_file(filename: str, content_type: str, content: bytes) -> str:
     if extension == ".pdf" and not content.startswith(b"%PDF-"):
         raise HTTPException(status_code=400, detail="File content does not match PDF format")
     if extension == ".docx":
-        if not content.startswith(b"PK") or b"word/document.xml" not in content:
+        try:
+            with ZipFile(BytesIO(content)) as archive:
+                valid_docx = (
+                    "[Content_Types].xml" in archive.namelist()
+                    and "word/document.xml" in archive.namelist()
+                )
+        except BadZipFile:
+            valid_docx = False
+        if not valid_docx:
             raise HTTPException(status_code=400, detail="File content does not match DOCX format")
     if extension in {".txt", ".md"}:
         try:
             content.decode("utf-8")
         except UnicodeDecodeError:
-            raise HTTPException(status_code=400, detail="Text files must use UTF-8 encoding") from None
+            raise HTTPException(
+                status_code=400, detail="Text files must use UTF-8 encoding"
+            ) from None
     return extension.lstrip(".")
 
 
@@ -74,7 +87,7 @@ async def upload_document(
     document = Document(
         id=document_id,
         knowledge_base_id=knowledge_base.id,
-        original_filename=PurePath(file.filename or "upload").name[:255],
+        original_filename=PurePath((file.filename or "upload").replace("\\", "/")).name[:255],
         storage_key=storage_key,
         content_type=ALLOWED_TYPES[f".{extension}"],
         extension=extension,
