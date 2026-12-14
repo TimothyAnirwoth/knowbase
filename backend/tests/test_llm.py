@@ -76,7 +76,11 @@ async def test_chat_client_rejects_invalid_json_shape(monkeypatch):
 async def test_chat_client_includes_history_as_untrusted_context(monkeypatch):
     MockAsyncClient.response_body = {
         "choices": [
-            {"message": {"content": '{"answer":"The second option is available.","sources":["S1"]}'}}
+            {
+                "message": {
+                    "content": '{"answer":"The second option is available.","sources":["S1"]}'
+                }
+            }
         ]
     }
     monkeypatch.setattr("app.ai.llm.httpx.AsyncClient", MockAsyncClient)
