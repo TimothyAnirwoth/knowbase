@@ -69,9 +69,7 @@ async def embed_document(
             document_id=str(document.id),
             embedded_chunks=0,
             skipped_chunks=await session.scalar(
-                select(func.count(DocumentChunk.id)).where(
-                    DocumentChunk.document_id == document.id
-                )
+                select(func.count(DocumentChunk.id)).where(DocumentChunk.document_id == document.id)
             )
             or 0,
             model=settings.embedding_model,
@@ -94,9 +92,7 @@ async def embed_document(
         ) from None
 
     total = await session.scalar(
-        select(func.count(DocumentChunk.id)).where(
-            DocumentChunk.document_id == document.id
-        )
+        select(func.count(DocumentChunk.id)).where(DocumentChunk.document_id == document.id)
     )
     return EmbeddingProcessResponse(
         document_id=str(document.id),
