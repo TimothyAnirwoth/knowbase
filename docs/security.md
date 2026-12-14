@@ -5,9 +5,12 @@ Security is part of the foundation, not a final polish step.
 ## Identity and sessions
 
 - Hash passwords with Argon2id using a maintained library and safe parameters.
-- Use short-lived access tokens and rotating, revocable refresh tokens.
+- Issue short-lived access tokens and rotating, revocable refresh tokens only in HttpOnly cookies.
 - Store refresh-token hashes, not raw refresh tokens.
-- Validate token issuer, audience, expiry, and signing algorithm.
+- Use a separate double-submit CSRF token cookie and require the matching `X-CSRF-Token` header for login, registration, refresh, logout, and cookie-authenticated state changes.
+- Keep the CSRF cookie readable by the browser; keep access and refresh cookies HttpOnly.
+- Use Secure cookies in production and SameSite=Lax. Deploy frontend and API on the same site where possible; cross-site deployments need a deliberate cookie and CSRF configuration.
+- Reject the known development signing key and weak keys in production configuration.
 - Keep signing keys and provider credentials in environment secrets, never in source control.
 
 ## Authorization
@@ -47,4 +50,4 @@ Security is part of the foundation, not a final polish step.
 
 ## Secrets
 
-Commit `.env.example`, never `.env`. Rotate any credential that is accidentally exposed.
+Commit `.env.example`, never `.env`. Production startup rejects the default development signing key, short/low-diversity signing keys, and the known local database password. Rotate any credential that is accidentally exposed.
