@@ -31,7 +31,11 @@ def upgrade() -> None:
         sa.ForeignKeyConstraint(["document_id"], ["documents.id"], ondelete="CASCADE"),
         sa.PrimaryKeyConstraint("id"),
     )
-    op.create_index("ix_document_processing_jobs_document_id", "document_processing_jobs", ["document_id"])
+    op.create_index(
+        "ix_document_processing_jobs_document_id",
+        "document_processing_jobs",
+        ["document_id"],
+    )
     op.create_index("ix_document_processing_jobs_status", "document_processing_jobs", ["status"])
 
 
