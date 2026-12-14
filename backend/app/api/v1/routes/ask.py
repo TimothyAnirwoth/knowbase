@@ -28,9 +28,7 @@ async def ask_knowledge_base(
     embeddings: EmbeddingsDep,
     llm: LLMDep,
 ) -> AskResponse:
-    return await _answer_question(
-        knowledge_base_id, payload, session, user, embeddings, llm
-    )
+    return await _answer_question(knowledge_base_id, payload, session, user, embeddings, llm)
 
 
 async def _answer_question(
@@ -56,8 +54,7 @@ async def _answer_question(
         f"{item['role']}: {item['content'][:500]}" for item in bounded_history
     )
     retrieval_query = (
-        f"Conversation context:\n{retrieval_context}\n\n"
-        f"Current question:\n{payload.question}"
+        f"Conversation context:\n{retrieval_context}\n\nCurrent question:\n{payload.question}"
         if retrieval_context
         else payload.question
     )
