@@ -4,7 +4,8 @@ The API is versioned under `/api/v1`. FastAPI's generated OpenAPI document at `/
 
 ## Conventions
 - JSON request and response bodies unless an endpoint explicitly handles file upload.
-- Bearer access token for authenticated routes.
+- Browser authentication uses HttpOnly access and refresh cookies; tokens are not returned in JSON.
+- Cookie-authenticated state-changing requests require the CSRF token returned by `GET /auth/csrf` in the `X-CSRF-Token` header.
 - UUID identifiers and UTC timestamps.
 - Server-side ownership checks for user-owned resources.
 
@@ -13,10 +14,11 @@ The API is versioned under `/api/v1`. FastAPI's generated OpenAPI document at `/
 |---|---|---|
 | GET | `/health` | Liveness check |
 | GET | `/health/ready` | Database readiness |
-| POST | `/api/v1/auth/register` | Create an account |
-| POST | `/api/v1/auth/login` | Authenticate |
-| POST | `/api/v1/auth/refresh` | Rotate refresh token |
-| POST | `/api/v1/auth/logout` | Revoke refresh token |
+| GET | `/api/v1/auth/csrf` | Initialize/read the CSRF token cookie |
+| POST | `/api/v1/auth/register` | Create an account and set session cookies |
+| POST | `/api/v1/auth/login` | Authenticate and set session cookies |
+| POST | `/api/v1/auth/refresh` | Rotate refresh cookie and renew access cookie |
+| POST | `/api/v1/auth/logout` | Revoke refresh session and clear cookies |
 | GET | `/api/v1/auth/me` | Current user |
 | GET / POST | `/api/v1/knowledge-bases` | List or create knowledge bases |
 | GET | `/api/v1/knowledge-bases/{id}` | Read an owned knowledge base |
@@ -45,7 +47,7 @@ The initial provider is OpenAI `text-embedding-3-small` with 1,536 dimensions. S
 
 Question answering additionally requires `LLM_API_KEY` and optionally `LLM_MODEL` (default `gpt-4.1-mini`). The model receives retrieved excerpts as untrusted context and is instructed to answer only from those excerpts. Returned source IDs are validated against the retrieved set. This reduces unsupported citations but does not guarantee factual correctness; users should inspect the returned excerpts.
 
-## Conversation persistence (M8)
+## Conversation persistence (M8–M9)
 Conversations belong to both a knowledge base and its authenticated owner. Each message stores its role, content, creation time, and (for assistant messages) a snapshot of source references. Posting a message invokes the same evidence-grounded retrieval and answering flow as the stateless ask endpoint, then persists the user question and assistant answer together. Conversation reads, writes, and deletion are owner-scoped; deleting a conversation cascades to its messages.
 
 The latest eight prior turns are supplied as untrusted context to interpret follow-up questions and improve retrieval queries. Retrieved document chunks remain the only factual evidence for generated answers. Streaming and conversation rename/archive controls are future work.
@@ -54,4 +56,4 @@ The latest eight prior turns are supplied as untrusted context to interpret foll
 FastAPI validation and HTTP errors currently use the standard response format.
 
 ## Browser integration
-The API enables credentialed CORS for the configured `FRONTEND_ORIGIN` (default `http://localhost:3000`). Set this to the exact browser origin used by the deployed frontend. The browser sends bearer access tokens and uses the refresh endpoint to rotate refresh tokens when an access token expires. The current frontend keeps tokens in session storage for the browser session; this is an early implementation, not an HttpOnly-cookie production session design.
+The API enables credentialed CORS for the configured `FRONTEND_ORIGIN` (default `http://localhost:3000`). Set this to the exact browser origin used by the deployed frontend. The browser sends requests with credentials included and keeps no access or refresh token in JavaScript storage. It retrieves the CSRF token from `/auth/csrf` and sends it as `X-CSRF-Token` on state-changing requests. Access and refresh tokens are HttpOnly cookies; production cookies are Secure.
