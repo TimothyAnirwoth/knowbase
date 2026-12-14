@@ -24,9 +24,7 @@ class OpenAIChatClient:
             f"Chunk: {item['chunk_index']}\nContent:\n{item['content']}"
             for item in context
         )
-        history_text = "\n".join(
-            f"{item['role']}: {item['content'][:1500]}" for item in history
-        )
+        history_text = "\n".join(f"{item['role']}: {item['content'][:1500]}" for item in history)
         messages = [
             {
                 "role": "system",
