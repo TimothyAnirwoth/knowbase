@@ -31,7 +31,9 @@ app = FastAPI(
 @app.middleware("http")
 async def csrf_protection(request: Request, call_next):
     if request.method not in SAFE_METHODS and (
-        request.url.path.endswith(("/auth/register", "/auth/login", "/auth/refresh", "/auth/logout"))
+        request.url.path.endswith(
+            ("/auth/register", "/auth/login", "/auth/refresh", "/auth/logout")
+        )
         or "knowbase_access" in request.cookies
     ):
         cookie_token = request.cookies.get("knowbase_csrf")
@@ -41,7 +43,10 @@ async def csrf_protection(request: Request, call_next):
             or not header_token
             or not secrets.compare_digest(cookie_token, header_token)
         ):
-            return JSONResponse(status_code=403, content={"detail": "CSRF token missing or invalid"})
+            return JSONResponse(
+                status_code=403,
+                content={"detail": "CSRF token missing or invalid"},
+            )
     return await call_next(request)
 
 
