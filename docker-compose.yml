@@ -27,11 +27,15 @@ services:
       DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-knowbase}:${POSTGRES_PASSWORD:-change-this-local-password}@db:5432/${POSTGRES_DB:-knowbase}
       SECRET_KEY: ${SECRET_KEY:-local-development-only-change-me-before-deployment}
       FRONTEND_ORIGIN: ${FRONTEND_ORIGIN:-http://localhost:3000}
+      STORAGE_LOCAL_PATH: /app/.data/uploads
     ports:
       - "8000:8000"
+    volumes:
+      - knowbase_uploads:/app/.data/uploads
     depends_on:
       db:
         condition: service_healthy
 
 volumes:
   knowbase_postgres_data:
+  knowbase_uploads:
