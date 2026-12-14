@@ -4,7 +4,7 @@ from fastapi import APIRouter, HTTPException, status
 from sqlalchemy import select
 
 from app.api.dependencies import CurrentUser, EmbeddingsDep, LLMDep, SessionDep
-from app.api.v1.routes.ask import ask_knowledge_base
+from app.api.v1.routes.ask import _answer_question
 from app.models.conversation import Conversation, Message
 from app.models.knowledge_base import KnowledgeBase
 from app.schemas.answers import AskRequest
@@ -135,7 +135,7 @@ async def send_message(
         {"role": message.role, "content": message.content}
         for message in reversed(previous.all())
     ]
-    answer = await ask_knowledge_base(
+    answer = await _answer_question(
         conversation.knowledge_base_id,
         AskRequest(question=payload.question, limit=payload.limit),
         session,
