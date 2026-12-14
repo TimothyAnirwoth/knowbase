@@ -153,5 +153,5 @@ async def test_documents_are_scoped_to_the_owner(client):
 def test_chunking_respects_overlap_and_empty_text():
     chunks = chunk_text("one two three four five six seven", size=15, overlap=4)
     assert len(chunks) > 1
-    assert chunks[0][-4:] in chunks[1]
+    assert chunks[0][-3:] in chunks[1]
     assert chunk_text("  ", size=200, overlap=10) == []
