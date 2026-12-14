@@ -63,7 +63,8 @@ async def test_worker_marks_successful_job_completed(
         await session.commit()
 
     monkeypatch.setattr("app.worker.process_document_content", succeed)
-    await run_job(job_id, await worker_session_factory())
+    async with worker_session_factory() as session:
+        await run_job(job_id, session)
 
     async with worker_session_factory() as session:
         job = await session.get(DocumentProcessingJob, job_id)
