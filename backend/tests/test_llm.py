@@ -36,11 +36,7 @@ class MockAsyncClient:
 async def test_chat_client_parses_structured_answer(monkeypatch):
     MockAsyncClient.response_body = {
         "choices": [
-            {
-                "message": {
-                    "content": '{"answer":"The policy allows refunds.","sources":["S1"]}'
-                }
-            }
+            {"message": {"content": '{"answer":"The policy allows refunds.","sources":["S1"]}'}}
         ]
     }
     monkeypatch.setattr("app.ai.llm.httpx.AsyncClient", MockAsyncClient)
