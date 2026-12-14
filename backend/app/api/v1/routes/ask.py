@@ -1,4 +1,5 @@
 import uuid
+from collections.abc import Sequence
 
 from fastapi import APIRouter, HTTPException, status
 from sqlalchemy import select
@@ -26,6 +27,7 @@ async def ask_knowledge_base(
     user: CurrentUser,
     embeddings: EmbeddingsDep,
     llm: LLMDep,
+    history: Sequence[dict[str, str]] = (),
 ) -> AskResponse:
     owned_id = await session.scalar(
         select(KnowledgeBase.id).where(
@@ -36,8 +38,18 @@ async def ask_knowledge_base(
     if owned_id is None:
         raise HTTPException(status_code=404, detail="Knowledge base not found")
 
+    bounded_history = list(history[-8:])
+    retrieval_context = "\n".join(
+        f"{item['role']}: {item['content'][:500]}" for item in bounded_history
+    )
+    retrieval_query = (
+        f"Conversation context:\n{retrieval_context}\n\n"
+        f"Current question:\n{payload.question}"
+        if retrieval_context
+        else payload.question
+    )
     try:
-        query_vector = (await embeddings.embed([payload.question]))[0]
+        query_vector = (await embeddings.embed([retrieval_query]))[0]
     except (EmbeddingError, IndexError):
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
@@ -88,7 +100,7 @@ async def ask_knowledge_base(
         )
 
     try:
-        generated = await llm.answer(payload.question, context)
+        generated = await llm.answer(payload.question, context, history=bounded_history)
     except LLMError:
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
