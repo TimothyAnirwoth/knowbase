@@ -64,3 +64,5 @@ jobs:
           test -f backend/pyproject.toml
           test -f backend/app/main.py
           test -f backend/alembic/versions/20261214_0001_user_auth.py
+          test -f backend/alembic/versions/20261214_0002_documents.py
+          test -f backend/tests/test_documents.py
