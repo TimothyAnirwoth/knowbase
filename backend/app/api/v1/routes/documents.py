@@ -151,9 +151,7 @@ async def list_documents(
 
 
 @router.get("/documents/{document_id}", response_model=DocumentRead)
-async def get_document(
-    document_id: uuid.UUID, session: SessionDep, user: CurrentUser
-) -> Document:
+async def get_document(document_id: uuid.UUID, session: SessionDep, user: CurrentUser) -> Document:
     return await get_owned_document(document_id, session, user)
 
 
