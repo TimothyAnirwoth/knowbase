@@ -1,7 +1,6 @@
 import uuid
 from datetime import UTC, datetime, timedelta
 
-import jwt
 from fastapi import APIRouter, HTTPException, status
 from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
