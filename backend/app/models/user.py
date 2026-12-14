@@ -8,6 +8,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.db.base import Base
 
 if TYPE_CHECKING:
+    from app.models.knowledge_base import KnowledgeBase
     from app.models.refresh_token import RefreshToken
 
 
@@ -28,4 +29,7 @@ class User(Base):
 
     refresh_tokens: Mapped[list["RefreshToken"]] = relationship(
         back_populates="user", cascade="all, delete-orphan"
+    )
+    knowledge_bases: Mapped[list["KnowledgeBase"]] = relationship(
+        back_populates="owner", cascade="all, delete-orphan"
     )
