@@ -1,3 +1,5 @@
+import uuid
+
 import pytest
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import select
@@ -103,12 +105,12 @@ async def test_process_document_queues_durable_job_and_is_idempotent(client):
     async with TestSession() as session:
         jobs = await session.scalars(
             select(DocumentProcessingJob).where(
-                DocumentProcessingJob.document_id == document_id
+                DocumentProcessingJob.document_id == uuid.UUID(document_id)
             )
         )
         assert len(list(jobs.all())) == 1
         chunks = await session.scalars(
-            select(DocumentChunk).where(DocumentChunk.document_id == document_id)
+            select(DocumentChunk).where(DocumentChunk.document_id == uuid.UUID(document_id))
         )
         assert list(chunks.all()) == []
 
