@@ -21,6 +21,7 @@ export default function KnowledgeBasePage() {
   const [preparingId, setPreparingId] = useState<string | null>(null);
   const [indexedIds, setIndexedIds] = useState<Set<string>>(new Set());
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
 
   const load = useCallback(async () => {
     try {
@@ -46,7 +47,7 @@ export default function KnowledgeBasePage() {
   }
 
   async function prepareDocument(document: Document) {
-    setError(""); setPreparingId(document.id);
+    setError(""); setNotice(""); setPreparingId(document.id);
     try {
       let current = document;
       if (current.status !== "ready") {
@@ -64,7 +65,7 @@ export default function KnowledgeBasePage() {
       }
       const result = await api<{ embedded_chunks: number; skipped_chunks: number }>(`/documents/${document.id}/embed`, { method: "POST" });
       setIndexedIds(items => new Set(items).add(document.id));
-      setError(`Document ready for AI. Indexed ${result.embedded_chunks} chunks.`);
+      setNotice(`Document ready for AI. Indexed ${result.embedded_chunks} chunks.`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not prepare document");
     } finally {
@@ -106,7 +107,7 @@ export default function KnowledgeBasePage() {
   return <div className="app-shell"><aside className="sidebar"><Link href="/app" className="brand"><span className="brand-mark">K</span> knowbase</Link><div className="side-label">WORKSPACE</div><Link href="/app" className="side-link"><span>▦</span> Overview</Link><div className="side-label side-label-spaced">THIS COLLECTION</div><span className="side-link active"><span>▤</span>{base?.name || "Knowledge base"}</span><div className="sidebar-bottom"><Link href="/app" className="side-link">← Back to workspace</Link></div></aside>
     <main className="main-area"><header className="topbar"><span className="breadcrumb"><Link href="/app">Workspace</Link> <span>/</span> {base?.name || "Collection"}</span><span className="topbar-status"><i /> Private collection</span></header>
       <div className="page-content detail-content"><div className="detail-heading"><div><span className="eyebrow">KNOWLEDGE BASE</span><h1>{base?.name || (busy ? "Loading…" : "Collection")}</h1><p className="muted">{base?.description || "Your documents and AI conversations, together."}</p></div><div className="detail-count"><strong>{readyCount}/{documents.length}</strong><span>DOCUMENTS READY</span></div></div>
-        {error && <div className="error-box">{error}</div>}
+        {error && <div className="error-box">{error}</div>}{notice && <div className="notice-box">{notice}</div>}
         <div className="detail-grid"><section className="panel documents-panel"><div className="panel-heading"><div><span className="eyebrow">SOURCE MATERIAL</span><h2>Documents</h2></div><span className="count-pill">{documents.length} files</span></div>
           <form className="upload-zone" onSubmit={upload}><div className="upload-symbol">↑</div><strong>Add documents to your collection</strong><p>PDF, DOCX, TXT or Markdown · Up to 20 MB</p><label className="file-picker">Choose a file<input type="file" accept=".pdf,.docx,.txt,.md" onChange={e => setFile(e.target.files?.[0] || null)} /></label>{file && <span className="selected-file">{file.name}</span>}<button className="button button-primary" disabled={!file}>Upload document</button></form>
           <div className="document-list">{documents.map(doc => <div className="document-row" key={doc.id}><span className="file-type">{doc.extension.toUpperCase()}</span><div className="document-info"><strong>{doc.original_filename}</strong><span>{(doc.size_bytes / 1024).toFixed(0)} KB · {new Date(doc.created_at).toLocaleDateString()}</span>{doc.error_message && <small className="error-text">{doc.error_message}</small>}</div><span className={`status status-${doc.status}`}>{doc.status}</span>{(doc.status !== "ready" || !indexedIds.has(doc.id)) && <button className="small-button" disabled={preparingId === doc.id} onClick={() => void prepareDocument(doc)}>{preparingId === doc.id ? "Preparing…" : doc.status === "ready" ? "Index for AI" : "Prepare for AI"}</button>}</div>)}{!busy && documents.length === 0 && <div className="empty-inline">No documents yet. Upload a file to begin.</div>}</div>
