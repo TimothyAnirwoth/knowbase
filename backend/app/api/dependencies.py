@@ -6,6 +6,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.ai.embeddings import EmbeddingError, OpenAIEmbeddingClient
 from app.core.config import get_settings
 from app.core.security import decode_access_token
 from app.db.session import get_db_session
@@ -21,7 +22,24 @@ def get_storage() -> LocalStorage:
     return LocalStorage(settings.storage_local_path)
 
 
+def get_embeddings() -> OpenAIEmbeddingClient:
+    try:
+        settings = get_settings()
+        if settings.embedding_provider != "openai" or not settings.embedding_api_key:
+            raise EmbeddingError("Embedding provider is not configured")
+        return OpenAIEmbeddingClient(
+            api_key=settings.embedding_api_key,
+            model=settings.embedding_model,
+        )
+    except EmbeddingError:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Embedding provider is not configured",
+        ) from None
+
+
 StorageDep = Annotated[LocalStorage, Depends(get_storage)]
+EmbeddingsDep = Annotated[OpenAIEmbeddingClient, Depends(get_embeddings)]
 
 
 async def get_current_user(
