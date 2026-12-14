@@ -1,5 +1,5 @@
 import pytest
-from fastapi.testclient import TestClient
+from httpx import ASGITransport, AsyncClient
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from app.db.base import Base
@@ -22,7 +22,7 @@ async def client():
             yield session
 
     app.dependency_overrides[get_db_session] = override_session
-    with TestClient(app) as test_client:
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as test_client:
         yield test_client
     app.dependency_overrides.clear()
     async with test_engine.begin() as connection:
@@ -31,7 +31,7 @@ async def client():
 
 @pytest.mark.asyncio
 async def test_registration_login_me_refresh_and_logout(client):
-    response = client.post(
+    response = await client.post(
         "/api/v1/auth/register",
         json={
             "email": "  USER@example.com ",
@@ -43,25 +43,31 @@ async def test_registration_login_me_refresh_and_logout(client):
     tokens = response.json()
     assert tokens["token_type"] == "bearer"
 
-    me = client.get(
+    me = await client.get(
         "/api/v1/auth/me",
         headers={"Authorization": f"Bearer {tokens['access_token']}"},
     )
     assert me.status_code == 200
     assert me.json()["email"] == "user@example.com"
 
-    rotated = client.post("/api/v1/auth/refresh", json={"refresh_token": tokens["refresh_token"]})
+    rotated = await client.post(
+        "/api/v1/auth/refresh", json={"refresh_token": tokens["refresh_token"]}
+    )
     assert rotated.status_code == 200
     next_tokens = rotated.json()
     assert next_tokens["refresh_token"] != tokens["refresh_token"]
 
-    replay = client.post("/api/v1/auth/refresh", json={"refresh_token": tokens["refresh_token"]})
+    replay = await client.post(
+        "/api/v1/auth/refresh", json={"refresh_token": tokens["refresh_token"]}
+    )
     assert replay.status_code == 401
 
-    logout = client.post("/api/v1/auth/logout", json={"refresh_token": next_tokens["refresh_token"]})
+    logout = await client.post(
+        "/api/v1/auth/logout", json={"refresh_token": next_tokens["refresh_token"]}
+    )
     assert logout.status_code == 204
 
-    after_logout = client.post(
+    after_logout = await client.post(
         "/api/v1/auth/refresh", json={"refresh_token": next_tokens["refresh_token"]}
     )
     assert after_logout.status_code == 401
@@ -74,10 +80,11 @@ async def test_duplicate_email_is_rejected(client):
         "full_name": "Same User",
         "password": "a-strong-password-123",
     }
-    assert client.post("/api/v1/auth/register", json=payload).status_code == 201
-    assert client.post("/api/v1/auth/register", json=payload).status_code == 409
+    assert (await client.post("/api/v1/auth/register", json=payload)).status_code == 201
+    assert (await client.post("/api/v1/auth/register", json=payload)).status_code == 409
 
 
-def test_me_requires_authentication():
-    response = TestClient(app).get("/api/v1/auth/me")
+@pytest.mark.asyncio
+async def test_me_requires_authentication(client):
+    response = await client.get("/api/v1/auth/me")
     assert response.status_code == 401
