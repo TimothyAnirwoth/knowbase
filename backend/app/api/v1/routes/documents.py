@@ -12,6 +12,7 @@ from app.api.dependencies import CurrentUser, SessionDep, StorageDep
 from app.core.config import get_settings
 from app.ingestion.chunking import chunk_text
 from app.models.document import Document
+from app.models.document_chunk import DocumentChunk
 from app.models.document_processing_job import DocumentProcessingJob
 from app.models.knowledge_base import KnowledgeBase
 from app.schemas.document import DocumentChunkRead, DocumentRead
