@@ -24,7 +24,11 @@ router = APIRouter(prefix="/auth")
 settings = get_settings()
 
 
-async def issue_token_pair(session: SessionDep, user: User, family_id: uuid.UUID | None = None) -> AuthResponse:
+async def issue_token_pair(
+    session: SessionDep,
+    user: User,
+    family_id: uuid.UUID | None = None,
+) -> AuthResponse:
     raw_refresh_token = create_refresh_token()
     refresh_record = RefreshToken(
         user_id=user.id,
@@ -50,11 +54,13 @@ async def register(payload: RegisterRequest, session: SessionDep) -> AuthRespons
     session.add(user)
     try:
         await session.flush()
-        response = await issue_token_pair(session, user)
+        return await issue_token_pair(session, user)
     except IntegrityError:
         await session.rollback()
-        raise HTTPException(status_code=409, detail="An account with this email already exists") from None
-    return response
+        raise HTTPException(
+            status_code=409,
+            detail="An account with this email already exists",
+        ) from None
 
 
 @router.post("/login", response_model=AuthResponse)
@@ -78,11 +84,17 @@ async def refresh(payload: RefreshRequest, session: SessionDep) -> AuthResponse:
     if record.revoked_at is not None:
         await session.execute(
             update(RefreshToken)
-            .where(RefreshToken.family_id == record.family_id, RefreshToken.revoked_at.is_(None))
+            .where(
+                RefreshToken.family_id == record.family_id,
+                RefreshToken.revoked_at.is_(None),
+            )
             .values(revoked_at=datetime.now(UTC))
         )
         await session.commit()
-        raise HTTPException(status_code=401, detail="Refresh token reuse detected; sign in again")
+        raise HTTPException(
+            status_code=401,
+            detail="Refresh token reuse detected; sign in again",
+        )
     now = datetime.now(UTC)
     expires_at = record.expires_at
     if expires_at.tzinfo is None:
@@ -102,7 +114,9 @@ async def refresh(payload: RefreshRequest, session: SessionDep) -> AuthResponse:
 @router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
 async def logout(payload: RefreshRequest, session: SessionDep) -> None:
     record = await session.scalar(
-        select(RefreshToken).where(RefreshToken.token_hash == hash_refresh_token(payload.refresh_token))
+        select(RefreshToken).where(
+            RefreshToken.token_hash == hash_refresh_token(payload.refresh_token)
+        )
     )
     if record is not None and record.revoked_at is None:
         record.revoked_at = datetime.now(UTC)
