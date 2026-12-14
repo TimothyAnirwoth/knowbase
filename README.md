@@ -51,7 +51,7 @@ Prerequisites: Git, Docker with Compose, Node.js (LTS), and Python 3.12+.
 3. Start infrastructure with `docker compose up -d`.
 4. Follow the backend and frontend setup instructions in their respective directories as those applications are implemented.
 
-The initial foundation is being built incrementally; commands and services will be documented as they become available.
+### Frontend\n\nThe Next.js application runs separately from the API:\n\n```bash\ncd frontend\nnpm install\ncp .env.example .env.local\nnpm run dev\n```\n\nSet `NEXT_PUBLIC_API_URL` to the versioned FastAPI API root. Configure `FRONTEND_ORIGIN` in the backend environment to the frontend origin (default `http://localhost:3000`). The frontend currently includes account registration/sign-in, knowledge-base management, document upload and processing controls, and persistent AI conversations.\n\nFor the API, run `docker compose up -d` from the repository root and follow the backend README for migrations and worker startup. Configure provider keys in the backend `.env`; never place them in frontend variables.
 
 ## Engineering principles
 
