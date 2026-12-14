@@ -57,8 +57,8 @@ async def run_job(job_id: UUID, session: AsyncSession) -> None:
         logger.warning("Document processing job %s failed on attempt %s", job_id, job.attempts)
 
 
-async def claim_next_job() -> UUID | None:
-    async with AsyncSessionFactory() as session:
+async def claim_next_job(session_factory=AsyncSessionFactory) -> UUID | None:
+    async with session_factory() as session:
         async with session.begin():
             job = await session.scalar(
                 select(DocumentProcessingJob)
