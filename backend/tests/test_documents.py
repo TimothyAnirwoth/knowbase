@@ -8,14 +8,7 @@ from app.db.base import Base
 from app.db.session import get_db_session
 from app.ingestion.chunking import chunk_text
 from app.main import app
-from app.models import (
-    Document,
-    DocumentChunk,
-    DocumentProcessingJob,
-    KnowledgeBase,
-    RefreshToken,
-    User,
-)  # noqa: F401
+from app.models import DocumentChunk, DocumentProcessingJob
 from app.storage.local import LocalStorage
 
 TEST_DATABASE_URL = "sqlite+aiosqlite:///:memory:"
