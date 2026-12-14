@@ -6,12 +6,12 @@ from uuid import UUID
 from sqlalchemy import and_, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import get_settings
 from app.db.session import AsyncSessionFactory
 from app.ingestion.processing import process_document_content
 from app.models.document import Document
 from app.models.document_processing_job import DocumentProcessingJob
 from app.storage.local import LocalStorage
-from app.core.config import get_settings
 
 logger = logging.getLogger(__name__)
 MAX_ATTEMPTS = 3
