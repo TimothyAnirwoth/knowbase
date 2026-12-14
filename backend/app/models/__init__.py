@@ -1,6 +1,7 @@
 from app.models.document import Document
+from app.models.document_chunk import DocumentChunk
 from app.models.knowledge_base import KnowledgeBase
 from app.models.refresh_token import RefreshToken
 from app.models.user import User
 
-__all__ = ["Document", "KnowledgeBase", "RefreshToken", "User"]
+__all__ = ["Document", "DocumentChunk", "KnowledgeBase", "RefreshToken", "User"]
