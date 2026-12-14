@@ -65,6 +65,7 @@ async def get_owned_document(
         select(Document)
         .join(KnowledgeBase)
         .where(Document.id == document_id, KnowledgeBase.owner_id == user.id)
+        .with_for_update()
     )
     if document is None:
         raise HTTPException(status_code=404, detail="Document not found")
