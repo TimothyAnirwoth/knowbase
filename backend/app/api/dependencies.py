@@ -7,6 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.ai.embeddings import EmbeddingError, OpenAIEmbeddingClient
+from app.ai.llm import OpenAIChatClient
 from app.core.config import get_settings
 from app.core.security import decode_access_token
 from app.db.session import get_db_session
@@ -38,8 +39,19 @@ def get_embeddings() -> OpenAIEmbeddingClient:
         ) from None
 
 
+def get_llm() -> OpenAIChatClient:
+    settings = get_settings()
+    if settings.llm_provider != "openai" or not settings.llm_api_key:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Answer generation provider is not configured",
+        )
+    return OpenAIChatClient(api_key=settings.llm_api_key, model=settings.llm_model)
+
+
 StorageDep = Annotated[LocalStorage, Depends(get_storage)]
 EmbeddingsDep = Annotated[OpenAIEmbeddingClient, Depends(get_embeddings)]
+LLMDep = Annotated[OpenAIChatClient, Depends(get_llm)]
 
 
 async def get_current_user(
