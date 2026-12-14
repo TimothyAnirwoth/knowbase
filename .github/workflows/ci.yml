@@ -34,6 +34,14 @@ jobs:
         working-directory: backend
         run: ruff check .
 
+      - name: Format check
+        working-directory: backend
+        run: ruff format --check .
+
+      - name: Migration SQL check
+        working-directory: backend
+        run: alembic upgrade head --sql
+
       - name: Test
         working-directory: backend
         run: pytest
@@ -55,3 +63,4 @@ jobs:
           test -f docker-compose.yml
           test -f backend/pyproject.toml
           test -f backend/app/main.py
+          test -f backend/alembic/versions/20261214_0001_user_auth.py
