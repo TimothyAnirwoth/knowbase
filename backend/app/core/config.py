@@ -27,6 +27,9 @@ class Settings(BaseSettings):
     embedding_provider: str = "openai"
     embedding_api_key: str | None = None
     embedding_model: str = "text-embedding-3-small"
+    llm_provider: str = "openai"
+    llm_api_key: str | None = None
+    llm_model: str = "gpt-4.1-mini"
     secret_key: str = Field(
         default="local-development-only-change-me-before-deployment",
         min_length=32,
@@ -35,11 +38,13 @@ class Settings(BaseSettings):
     refresh_token_expire_days: int = Field(default=7, gt=0, le=90)
 
     @model_validator(mode="after")
-    def validate_chunk_settings(self) -> "Settings":
+    def validate_settings(self) -> "Settings":
         if self.chunk_overlap_chars >= self.chunk_size_chars:
             raise ValueError("chunk_overlap_chars must be smaller than chunk_size_chars")
         if self.embedding_provider != "openai":
             raise ValueError("Only the openai embedding provider is currently supported")
+        if self.llm_provider != "openai":
+            raise ValueError("Only the openai language model provider is currently supported")
         return self
 
 
