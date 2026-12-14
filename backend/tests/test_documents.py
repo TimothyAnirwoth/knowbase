@@ -1,5 +1,6 @@
 import pytest
 from httpx import ASGITransport, AsyncClient
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from app.api.dependencies import get_storage
@@ -7,7 +8,14 @@ from app.db.base import Base
 from app.db.session import get_db_session
 from app.ingestion.chunking import chunk_text
 from app.main import app
-from app.models import Document, DocumentChunk, KnowledgeBase, RefreshToken, User  # noqa: F401
+from app.models import (
+    Document,
+    DocumentChunk,
+    DocumentProcessingJob,
+    KnowledgeBase,
+    RefreshToken,
+    User,
+)  # noqa: F401
 from app.storage.local import LocalStorage
 
 TEST_DATABASE_URL = "sqlite+aiosqlite:///:memory:"
@@ -77,7 +85,7 @@ async def test_create_upload_list_get_and_delete_document(client, tmp_path):
 
 
 @pytest.mark.asyncio
-async def test_process_text_document_and_reprocess(client):
+async def test_process_document_queues_durable_job_and_is_idempotent(client):
     headers, knowledge_base_id = await create_account_and_knowledge_base(client)
     uploaded = await client.post(
         f"/api/v1/knowledge-bases/{knowledge_base_id}/documents",
@@ -91,21 +99,29 @@ async def test_process_text_document_and_reprocess(client):
         },
     )
     document_id = uploaded.json()["id"]
-    processed = await client.post(f"/api/v1/documents/{document_id}/process", headers=headers)
-    assert processed.status_code == 200
-    assert processed.json()["status"] == "ready"
-    assert processed.json()["extracted_at"] is not None
-    chunks = await client.get(f"/api/v1/documents/{document_id}/chunks", headers=headers)
-    assert chunks.status_code == 200 and len(chunks.json()) == 1
-    assert "searchable chunks" in chunks.json()[0]["content"]
+    queued = await client.post(f"/api/v1/documents/{document_id}/process", headers=headers)
+    assert queued.status_code == 202
+    assert queued.json()["status"] == "processing"
+
     again = await client.post(f"/api/v1/documents/{document_id}/process", headers=headers)
-    assert again.status_code == 200
-    chunks_again = await client.get(f"/api/v1/documents/{document_id}/chunks", headers=headers)
-    assert len(chunks_again.json()) == 1
+    assert again.status_code == 202
+    assert again.json()["status"] == "processing"
+
+    async with TestSession() as session:
+        jobs = await session.scalars(
+            select(DocumentProcessingJob).where(
+                DocumentProcessingJob.document_id == document_id
+            )
+        )
+        assert len(list(jobs.all())) == 1
+        chunks = await session.scalars(
+            select(DocumentChunk).where(DocumentChunk.document_id == document_id)
+        )
+        assert list(chunks.all()) == []
 
 
 @pytest.mark.asyncio
-async def test_processing_failure_is_recorded(client):
+async def test_invalid_document_is_queued_for_worker_failure_handling(client):
     headers, knowledge_base_id = await create_account_and_knowledge_base(client)
     uploaded = await client.post(
         f"/api/v1/knowledge-bases/{knowledge_base_id}/documents",
@@ -114,10 +130,8 @@ async def test_processing_failure_is_recorded(client):
     )
     document_id = uploaded.json()["id"]
     response = await client.post(f"/api/v1/documents/{document_id}/process", headers=headers)
-    assert response.status_code == 422
-    fetched = await client.get(f"/api/v1/documents/{document_id}", headers=headers)
-    assert fetched.json()["status"] == "failed"
-    assert fetched.json()["error_message"]
+    assert response.status_code == 202
+    assert response.json()["status"] == "processing"
 
 
 @pytest.mark.asyncio
