@@ -1,8 +1,8 @@
 import hashlib
 import uuid
+from io import BytesIO
 from pathlib import PurePath
 from zipfile import BadZipFile, ZipFile
-from io import BytesIO
 
 from fastapi import APIRouter, File, HTTPException, UploadFile, status
 from sqlalchemy import select
@@ -11,7 +11,6 @@ from app.api.dependencies import CurrentUser, SessionDep, StorageDep
 from app.core.config import get_settings
 from app.models.document import Document
 from app.models.knowledge_base import KnowledgeBase
-from app.models.user import User
 from app.schemas.document import DocumentRead
 from app.storage.local import LocalStorage
 
@@ -28,7 +27,10 @@ def validate_file(filename: str, content_type: str, content: bytes) -> str:
     safe_name = filename.replace("\\", "/")
     extension = PurePath(safe_name).suffix.lower()
     expected_type = ALLOWED_TYPES.get(extension)
-    if expected_type is None or content_type not in {expected_type, "application/octet-stream"}:
+    accepted_types = {expected_type, "application/octet-stream"}
+    if extension == ".md":
+        accepted_types.add("text/plain")
+    if expected_type is None or content_type not in accepted_types:
         raise HTTPException(status_code=415, detail="Unsupported file type")
     if not content:
         raise HTTPException(status_code=400, detail="The uploaded file is empty")
@@ -37,9 +39,9 @@ def validate_file(filename: str, content_type: str, content: bytes) -> str:
     if extension == ".docx":
         try:
             with ZipFile(BytesIO(content)) as archive:
+                names = archive.namelist()
                 valid_docx = (
-                    "[Content_Types].xml" in archive.namelist()
-                    and "word/document.xml" in archive.namelist()
+                    "[Content_Types].xml" in names and "word/document.xml" in names
                 )
         except BadZipFile:
             valid_docx = False
@@ -84,10 +86,11 @@ async def upload_document(
     document_id = uuid.uuid4()
     storage_key = LocalStorage.build_key(user.id, document_id, extension)
     await storage.save(storage_key, content)
+    safe_filename = PurePath((file.filename or "upload").replace("\\", "/")).name[:255]
     document = Document(
         id=document_id,
         knowledge_base_id=knowledge_base.id,
-        original_filename=PurePath((file.filename or "upload").replace("\\", "/")).name[:255],
+        original_filename=safe_filename,
         storage_key=storage_key,
         content_type=ALLOWED_TYPES[f".{extension}"],
         extension=extension,
