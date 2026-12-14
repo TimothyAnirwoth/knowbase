@@ -5,7 +5,15 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from app.db.base import Base
 from app.db.session import get_db_session
 from app.main import app
-from app.models import Conversation, Document, DocumentChunk, KnowledgeBase, Message, RefreshToken, User  # noqa: F401
+from app.models import (  # noqa: F401
+    Conversation,
+    Document,
+    DocumentChunk,
+    KnowledgeBase,
+    Message,
+    RefreshToken,
+    User,
+)
 
 TEST_DATABASE_URL = "sqlite+aiosqlite:///:memory:"
 test_engine = create_async_engine(TEST_DATABASE_URL)
