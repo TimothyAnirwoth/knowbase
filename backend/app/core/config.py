@@ -1,6 +1,6 @@
 from functools import lru_cache
 
-from pydantic import Field
+from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -22,12 +22,20 @@ class Settings(BaseSettings):
     storage_driver: str = "local"
     storage_local_path: str = "../.data/uploads"
     max_upload_size_bytes: int = Field(default=20 * 1024 * 1024, gt=0, le=100 * 1024 * 1024)
+    chunk_size_chars: int = Field(default=1200, gt=100, le=10000)
+    chunk_overlap_chars: int = Field(default=150, ge=0, le=2000)
     secret_key: str = Field(
         default="local-development-only-change-me-before-deployment",
         min_length=32,
     )
     access_token_expire_minutes: int = Field(default=15, gt=0, le=60)
     refresh_token_expire_days: int = Field(default=7, gt=0, le=90)
+
+    @model_validator(mode="after")
+    def validate_chunk_settings(self) -> "Settings":
+        if self.chunk_overlap_chars >= self.chunk_size_chars:
+            raise ValueError("chunk_overlap_chars must be smaller than chunk_size_chars")
+        return self
 
 
 @lru_cache
