@@ -24,6 +24,8 @@ The API is versioned under `/api/v1`. FastAPI's generated OpenAPI document at `/
 | GET / DELETE | `/api/v1/documents/{id}` | Read metadata or delete a document |
 | POST | `/api/v1/documents/{id}/process` | Extract text and create chunks |
 | GET | `/api/v1/documents/{id}/chunks` | List extracted chunks |
+| POST | `/api/v1/documents/{id}/embed` | Generate embeddings for extracted chunks |
+| POST | `/api/v1/knowledge-bases/{id}/search` | Search a knowledge base by semantic similarity |
 
 ## Upload and ingestion
 PDF, DOCX, UTF-8 TXT, and Markdown files are accepted, up to 20 MiB by default. Files are stored privately.
@@ -31,6 +33,9 @@ PDF, DOCX, UTF-8 TXT, and Markdown files are accepted, up to 20 MiB by default. 
 Processing is explicitly triggered after upload. PyMuPDF extracts PDF text and page numbers; python-docx extracts DOCX paragraphs and tables; TXT and Markdown use UTF-8 decoding. Text is normalized and split into ordered overlapping chunks. Document states are `uploaded`, `processing`, `ready`, and `failed`. Reprocessing replaces previous chunks.
 
 Chunk size and overlap are configurable through `CHUNK_SIZE_CHARS` and `CHUNK_OVERLAP_CHARS`. Processing currently runs synchronously in the API request. A durable background worker is a later production-hardening step.
+
+## Semantic retrieval
+The initial provider is OpenAI `text-embedding-3-small` with 1,536 dimensions. Set `EMBEDDING_API_KEY` and optionally `EMBEDDING_MODEL`. Generate embeddings only after a document reaches `ready`; the endpoint skips chunks already embedded with the configured model. Search embeds the query, runs cosine-distance ranking in pgvector, and filters by the requested knowledge base and authenticated owner. Responses include the source document, chunk index, page number when available, and similarity score. The embedding model and vector dimension must remain consistent with the database column.
 
 ## Errors
 FastAPI validation and HTTP errors currently use the standard response format.
