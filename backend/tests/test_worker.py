@@ -53,9 +53,7 @@ async def create_processing_job(session_factory, *, attempts=1):
 
 
 @pytest.mark.asyncio
-async def test_worker_marks_successful_job_completed(
-    worker_session_factory, monkeypatch
-):
+async def test_worker_marks_successful_job_completed(worker_session_factory, monkeypatch):
     job_id, document_id = await create_processing_job(worker_session_factory)
 
     async def succeed(session, storage, document):
@@ -76,9 +74,7 @@ async def test_worker_marks_successful_job_completed(
 
 
 @pytest.mark.asyncio
-async def test_worker_requeues_failure_before_max_attempts(
-    worker_session_factory, monkeypatch
-):
+async def test_worker_requeues_failure_before_max_attempts(worker_session_factory, monkeypatch):
     job_id, document_id = await create_processing_job(
         worker_session_factory, attempts=MAX_ATTEMPTS - 1
     )
@@ -100,12 +96,8 @@ async def test_worker_requeues_failure_before_max_attempts(
 
 
 @pytest.mark.asyncio
-async def test_worker_marks_document_failed_after_max_attempts(
-    worker_session_factory, monkeypatch
-):
-    job_id, document_id = await create_processing_job(
-        worker_session_factory, attempts=MAX_ATTEMPTS
-    )
+async def test_worker_marks_document_failed_after_max_attempts(worker_session_factory, monkeypatch):
+    job_id, document_id = await create_processing_job(worker_session_factory, attempts=MAX_ATTEMPTS)
 
     async def fail(session, storage, document):
         raise RuntimeError("private processing detail")
