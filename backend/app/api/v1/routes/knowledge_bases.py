@@ -1,3 +1,5 @@
+import uuid
+
 from fastapi import APIRouter, HTTPException, status
 from sqlalchemy import select
 
@@ -38,7 +40,7 @@ async def list_knowledge_bases(session: SessionDep, user: CurrentUser) -> list[K
 
 @router.get("/{knowledge_base_id}", response_model=KnowledgeBaseRead)
 async def get_knowledge_base(
-    knowledge_base_id: str,
+    knowledge_base_id: uuid.UUID,
     session: SessionDep,
     user: CurrentUser,
 ) -> KnowledgeBase:
