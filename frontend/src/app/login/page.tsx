@@ -3,9 +3,7 @@
 import { FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { api, tokenStore, type User } from "@/lib/api";
-
-type Tokens = { access_token: string; refresh_token: string; token_type: string };
+import { api, type User } from "@/lib/api";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -23,8 +21,7 @@ export default function LoginPage() {
     try {
       const path = mode === "login" ? "/auth/login" : "/auth/register";
       const body = mode === "login" ? { email, password } : { email, password, full_name: name };
-      const tokens = await api<Tokens>(path, { method: "POST", body: JSON.stringify(body) }, false);
-      tokenStore.set(tokens);
+      await api<{ authenticated: boolean }>(path, { method: "POST", body: JSON.stringify(body) }, false);
       await api<User>("/auth/me");
       router.replace("/app");
     } catch (err) {
