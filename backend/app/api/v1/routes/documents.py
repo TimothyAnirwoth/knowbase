@@ -8,7 +8,6 @@ from zipfile import BadZipFile, ZipFile
 
 from fastapi import APIRouter, File, HTTPException, UploadFile, status
 from sqlalchemy import delete, select
-from sqlalchemy.orm import selectinload
 
 from app.api.dependencies import CurrentUser, SessionDep, StorageDep
 from app.core.config import get_settings
