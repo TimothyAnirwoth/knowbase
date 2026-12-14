@@ -1,23 +1,43 @@
 # Knowbase backend
 
-FastAPI service. The backend owns authentication, authorization, document ingestion, retrieval, and AI orchestration.
+FastAPI service for authentication, authorization, document ingestion, retrieval, and AI orchestration.
 
-## Planned structure
+## Requirements
+- Python 3.12+
+- PostgreSQL 16 with pgvector (root Docker Compose setup)
 
-```text
-backend/
-├── app/
-│   ├── api/v1/
-│   ├── core/
-│   ├── db/
-│   ├── domain/
-│   ├── schemas/
-│   ├── services/
-│   └── main.py
-├── alembic/
-├── tests/
-├── pyproject.toml
-└── README.md
+## Local setup
+From the repository root:
+
+```bash
+cp .env.example .env
+docker compose up -d db
+cd backend
+python -m venv .venv
+# Activate the virtual environment, then:
+pip install -e ".[dev]"
+uvicorn app.main:app --reload
 ```
 
-The application implementation and dependency set will be introduced in the backend foundation milestone. Use Python 3.12+ and keep configuration in environment variables.
+API: http://localhost:8000. OpenAPI docs: /docs.
+
+## Checks
+Run from backend/:
+
+```bash
+pytest
+ruff check .
+ruff format --check .
+```
+
+## Migrations
+```bash
+alembic upgrade head
+alembic revision --autogenerate -m "describe schema change"
+```
+
+Import new SQLAlchemy model modules before generating migrations.
+
+## Health endpoints
+- GET /health and /api/v1/health: process liveness.
+- GET /health/ready and /api/v1/health/ready: database readiness.
