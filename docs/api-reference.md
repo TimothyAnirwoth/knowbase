@@ -5,12 +5,10 @@ The API is versioned under `/api/v1`. FastAPI's generated OpenAPI document at `/
 ## Conventions
 - JSON request and response bodies unless an endpoint explicitly handles file upload.
 - Bearer access token for authenticated routes.
-- UUID identifiers.
-- UTC timestamps in ISO 8601 format.
+- UUID identifiers and UTC timestamps.
 - Server-side ownership checks for user-owned resources.
 
 ## Implemented endpoints
-
 | Method | Endpoint | Purpose |
 |---|---|---|
 | GET | `/health` | Liveness check |
@@ -24,14 +22,15 @@ The API is versioned under `/api/v1`. FastAPI's generated OpenAPI document at `/
 | GET | `/api/v1/knowledge-bases/{id}` | Read an owned knowledge base |
 | GET / POST | `/api/v1/knowledge-bases/{id}/documents` | List or upload documents |
 | GET / DELETE | `/api/v1/documents/{id}` | Read metadata or delete a document |
+| POST | `/api/v1/documents/{id}/process` | Extract text and create chunks |
+| GET | `/api/v1/documents/{id}/chunks` | List extracted chunks |
 
-## Upload constraints
-PDF, DOCX, UTF-8 TXT, and Markdown files are accepted. The default maximum upload size is 20 MiB. Uploaded files are stored privately and are not exposed through static public URLs.
+## Upload and ingestion
+PDF, DOCX, UTF-8 TXT, and Markdown files are accepted, up to 20 MiB by default. Files are stored privately.
 
-## Planned endpoint groups
-- Document ingestion status and retry operations.
-- Questions and conversations within a knowledge base.
-- Source references for grounded answers.
+Processing is explicitly triggered after upload. PyMuPDF extracts PDF text and page numbers; python-docx extracts DOCX paragraphs and tables; TXT and Markdown use UTF-8 decoding. Text is normalized and split into ordered overlapping chunks. Document states are `uploaded`, `processing`, `ready`, and `failed`. Reprocessing replaces previous chunks.
 
-## Error shape
-FastAPI validation and HTTP errors currently use the standard response format. The API will adopt a consistent error envelope as request tracing and centralized exception handling are introduced.
+Chunk size and overlap are configurable through `CHUNK_SIZE_CHARS` and `CHUNK_OVERLAP_CHARS`. Processing currently runs synchronously in the API request. A durable background worker is a later production-hardening step.
+
+## Errors
+FastAPI validation and HTTP errors currently use the standard response format.
