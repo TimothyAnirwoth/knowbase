@@ -19,3 +19,10 @@ class SearchResult(BaseModel):
 class SemanticSearchResponse(BaseModel):
     query: str
     results: list[SearchResult]
+
+
+class EmbeddingProcessResponse(BaseModel):
+    document_id: str
+    embedded_chunks: int
+    skipped_chunks: int
+    model: str
