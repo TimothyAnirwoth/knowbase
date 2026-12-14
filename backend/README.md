@@ -33,7 +33,7 @@ API: http://localhost:8000. OpenAPI docs: /docs.
 - POST /api/v1/knowledge-bases/{id}/documents — upload PDF, DOCX, TXT, or Markdown.
 - GET /api/v1/knowledge-bases/{id}/documents — list documents.
 - GET /api/v1/documents/{id} — read document metadata.
-- POST /api/v1/documents/{id}/process — extract text and create chunks.
+- POST /api/v1/documents/{id}/process — enqueue durable background extraction and return HTTP 202.
 - GET /api/v1/documents/{id}/chunks — inspect extracted chunks.
 - POST /api/v1/documents/{id}/embed — generate vector embeddings for extracted chunks.
 - POST /api/v1/knowledge-bases/{id}/search — semantic search within a knowledge base.
@@ -46,7 +46,7 @@ API: http://localhost:8000. OpenAPI docs: /docs.
 - DELETE /api/v1/documents/{id} — delete a document and associated chunks.
 
 ## Ingestion and retrieval
-PyMuPDF extracts PDFs, python-docx extracts DOCX paragraphs and tables, and UTF-8 decoding handles TXT/Markdown. Text is normalized and split into overlapping chunks. Processing currently runs synchronously in the API process; durable background jobs are planned.
+PyMuPDF extracts PDFs, python-docx extracts DOCX paragraphs and tables, and UTF-8 decoding handles TXT/Markdown. Text is normalized and split into overlapping chunks. Processing is queued in PostgreSQL and executed by a separate worker. The worker claims jobs using row locks (`SKIP LOCKED`), retries failures up to three attempts, and recovers jobs left processing for more than ten minutes. Repeated process requests do not create duplicate active jobs.
 
 Uploads are limited to 20 MiB by default. Files use generated private storage keys; production should use private object storage.
 
@@ -64,7 +64,11 @@ Example request:
 ## Conversation persistence (M8)
 Create a conversation under a knowledge base, then post questions to its messages endpoint. Both the user question and generated assistant answer are stored, including source references for the assistant response. History is available through the messages endpoint. Conversation access is restricted to its owner, and deletion removes its messages.
 
-Conversation history is currently for persistence and display only: earlier turns are not yet included in the model's prompt. Each new question is independently answered from the knowledge base's indexed documents.
+Conversation follow-up questions include up to eight recent turns as untrusted context for query interpretation and retrieval. Retrieved document chunks remain the only factual evidence used for answers.
+
+## Background worker (M10)
+
+The API and worker share the private uploads volume. With Docker Compose, start the stack using `docker compose up --build -d`; run database migrations with `docker compose exec api alembic upgrade head` before processing documents. The worker polls PostgreSQL every two seconds. For a local Python setup, start a second terminal in `backend/` and run `python -m app.worker`. Jobs are stored in PostgreSQL, so queued work survives API restarts. The worker uses a ten-minute processing lease to recover abandoned jobs; failed jobs are retried up to three times before the document is marked failed. Check document status through `GET /api/v1/documents/{id}`.
 
 ## Checks
 Run from backend/: `pytest`, `ruff check .`, and `ruff format --check .`.
