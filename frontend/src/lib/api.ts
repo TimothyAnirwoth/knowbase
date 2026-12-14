@@ -70,6 +70,8 @@ export async function signOut() {
   if (refresh_token) {
     try {
       await api<void>("/auth/logout", { method: "POST", body: JSON.stringify({ refresh_token }) });
+    } catch {
+      // Local session cleanup must succeed even if the API is unavailable.
     } finally {
       tokenStore.clear();
     }
