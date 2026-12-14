@@ -52,4 +52,6 @@ The latest eight prior turns are supplied as untrusted context to interpret foll
 
 ## Errors
 FastAPI validation and HTTP errors currently use the standard response format.
-\n## Browser integration\nThe API enables credentialed CORS for the configured `FRONTEND_ORIGIN` (default `http://localhost:3000`). Set this to the exact browser origin used by the deployed frontend. The browser sends bearer access tokens and uses the refresh endpoint to rotate refresh tokens when an access token expires. The current frontend keeps tokens in session storage for the browser session; this is an early implementation, not an HttpOnly-cookie production session design.\n
+
+## Browser integration
+The API enables credentialed CORS for the configured `FRONTEND_ORIGIN` (default `http://localhost:3000`). Set this to the exact browser origin used by the deployed frontend. The browser sends bearer access tokens and uses the refresh endpoint to rotate refresh tokens when an access token expires. The current frontend keeps tokens in session storage for the browser session; this is an early implementation, not an HttpOnly-cookie production session design.
