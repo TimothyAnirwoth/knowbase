@@ -26,6 +26,7 @@ The API is versioned under `/api/v1`. FastAPI's generated OpenAPI document at `/
 | GET | `/api/v1/documents/{id}/chunks` | List extracted chunks |
 | POST | `/api/v1/documents/{id}/embed` | Generate embeddings for extracted chunks |
 | POST | `/api/v1/knowledge-bases/{id}/search` | Search a knowledge base by semantic similarity |
+| POST | `/api/v1/knowledge-bases/{id}/ask` | Generate an evidence-grounded answer with source references |
 
 ## Upload and ingestion
 PDF, DOCX, UTF-8 TXT, and Markdown files are accepted, up to 20 MiB by default. Files are stored privately.
@@ -34,8 +35,10 @@ Processing is explicitly triggered after upload. PyMuPDF extracts PDF text and p
 
 Chunk size and overlap are configurable through `CHUNK_SIZE_CHARS` and `CHUNK_OVERLAP_CHARS`. Processing currently runs synchronously in the API request. A durable background worker is a later production-hardening step.
 
-## Semantic retrieval
-The initial provider is OpenAI `text-embedding-3-small` with 1,536 dimensions. Set `EMBEDDING_API_KEY` and optionally `EMBEDDING_MODEL`. Generate embeddings only after a document reaches `ready`; the endpoint skips chunks already embedded with the configured model. Search embeds the query, runs cosine-distance ranking in pgvector, and filters by the requested knowledge base and authenticated owner. Responses include the source document, chunk index, page number when available, and similarity score. The embedding model and vector dimension must remain consistent with the database column.
+## Semantic retrieval and answering
+The initial provider is OpenAI `text-embedding-3-small` with 1,536 dimensions. Set `EMBEDDING_API_KEY` and optionally `EMBEDDING_MODEL`. Generate embeddings only after a document reaches `ready`; the endpoint skips chunks already embedded with the configured model. Search and question answering embed the query, run cosine-distance ranking in pgvector, and scope retrieval to the requested knowledge base and authenticated owner.
+
+Question answering additionally requires `LLM_API_KEY` and optionally `LLM_MODEL` (default `gpt-4.1-mini`). The model receives retrieved excerpts as untrusted context and is instructed to answer only from those excerpts. Returned source IDs are validated against the retrieved set. This reduces unsupported citations but does not guarantee factual correctness; users should inspect the returned excerpts.
 
 ## Errors
 FastAPI validation and HTTP errors currently use the standard response format.
