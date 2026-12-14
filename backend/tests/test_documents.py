@@ -82,7 +82,13 @@ async def test_process_text_document_and_reprocess(client):
     uploaded = await client.post(
         f"/api/v1/knowledge-bases/{knowledge_base_id}/documents",
         headers=headers,
-        files={"file": ("guide.txt", b"Knowbase extracts useful information into searchable chunks.", "text/plain")},
+        files={
+            "file": (
+                "guide.txt",
+                b"Knowbase extracts useful information into searchable chunks.",
+                "text/plain",
+            )
+        },
     )
     document_id = uploaded.json()["id"]
     processed = await client.post(f"/api/v1/documents/{document_id}/process", headers=headers)
