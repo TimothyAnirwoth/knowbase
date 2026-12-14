@@ -132,8 +132,7 @@ async def send_message(
         .limit(MAX_CONTEXT_MESSAGES)
     )
     history = [
-        {"role": message.role, "content": message.content}
-        for message in reversed(previous.all())
+        {"role": message.role, "content": message.content} for message in reversed(previous.all())
     ]
     answer = await _answer_question(
         conversation.knowledge_base_id,
