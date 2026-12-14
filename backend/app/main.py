@@ -23,5 +23,13 @@ app = FastAPI(
     description="Document intelligence and knowledge management API.",
     lifespan=lifespan,
 )
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[settings.frontend_origin],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
 app.include_router(api_router)
 app.include_router(api_router, prefix=settings.api_v1_prefix)
