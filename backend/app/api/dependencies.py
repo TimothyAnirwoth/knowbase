@@ -28,15 +28,24 @@ def get_embeddings() -> OpenAIEmbeddingClient:
         settings = get_settings()
         if settings.embedding_provider != "openai" or not settings.embedding_api_key:
             raise EmbeddingError("Embedding provider is not configured")
-        return OpenAIEmbeddingClient(api_key=settings.embedding_api_key, model=settings.embedding_model)
+        return OpenAIEmbeddingClient(
+            api_key=settings.embedding_api_key,
+            model=settings.embedding_model,
+        )
     except EmbeddingError:
-        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="Embedding provider is not configured") from None
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Embedding provider is not configured",
+        ) from None
 
 
 def get_llm() -> OpenAIChatClient:
     settings = get_settings()
     if settings.llm_provider != "openai" or not settings.llm_api_key:
-        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="Answer generation provider is not configured")
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Answer generation provider is not configured",
+        )
     return OpenAIChatClient(api_key=settings.llm_api_key, model=settings.llm_model)
 
 
