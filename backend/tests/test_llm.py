@@ -71,7 +71,6 @@ async def test_chat_client_rejects_invalid_json_shape(monkeypatch):
         await client.answer("Question?", [])
 
 
-
 @pytest.mark.asyncio
 async def test_chat_client_includes_history_as_untrusted_context(monkeypatch):
     MockAsyncClient.response_body = {
