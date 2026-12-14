@@ -1,5 +1,4 @@
 from datetime import UTC, datetime
-import uuid
 
 from sqlalchemy import delete
 from sqlalchemy.ext.asyncio import AsyncSession
