@@ -39,6 +39,24 @@ services:
       db:
         condition: service_healthy
 
+  worker:
+    build:
+      context: ./backend
+    container_name: knowbase-worker
+    restart: unless-stopped
+    command: ["python", "-m", "app.worker"]
+    environment:
+      APP_ENV: ${APP_ENV:-development}
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-knowbase}:${POSTGRES_PASSWORD:-change-this-local-password}@db:5432/${POSTGRES_DB:-knowbase}
+      STORAGE_LOCAL_PATH: /app/.data/uploads
+      CHUNK_SIZE_CHARS: ${CHUNK_SIZE_CHARS:-1200}
+      CHUNK_OVERLAP_CHARS: ${CHUNK_OVERLAP_CHARS:-150}
+    volumes:
+      - knowbase_uploads:/app/.data/uploads
+    depends_on:
+      db:
+        condition: service_healthy
+
 volumes:
   knowbase_postgres_data:
   knowbase_uploads:
