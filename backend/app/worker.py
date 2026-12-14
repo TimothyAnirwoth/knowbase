@@ -1,9 +1,9 @@
 import asyncio
 import logging
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import and_, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.session import AsyncSessionFactory
@@ -63,7 +63,15 @@ async def claim_next_job() -> UUID | None:
         async with session.begin():
             job = await session.scalar(
                 select(DocumentProcessingJob)
-                .where(DocumentProcessingJob.status == "queued")
+                .where(
+                    or_(
+                        DocumentProcessingJob.status == "queued",
+                        and_(
+                            DocumentProcessingJob.status == "processing",
+                            DocumentProcessingJob.started_at < datetime.now(UTC) - timedelta(minutes=10),
+                        ),
+                    )
+                )
                 .order_by(DocumentProcessingJob.created_at)
                 .with_for_update(skip_locked=True)
                 .limit(1)
