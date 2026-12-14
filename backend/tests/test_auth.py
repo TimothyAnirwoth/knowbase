@@ -86,7 +86,12 @@ async def test_refresh_token_reuse_revokes_family(client):
         "full_name": "Reuse Test",
         "password": "a-strong-password-123",
     }
-    assert (await client.post("/api/v1/auth/register", json=payload, headers=headers)).status_code == 201
+    registration = await client.post(
+        "/api/v1/auth/register",
+        json=payload,
+        headers=headers,
+    )
+    assert registration.status_code == 201
     old_refresh = client.cookies.get("knowbase_refresh")
     assert (await client.post("/api/v1/auth/refresh", headers=headers)).status_code == 200
     client.cookies.set("knowbase_refresh", old_refresh)
@@ -98,7 +103,11 @@ async def test_refresh_token_reuse_revokes_family(client):
 async def test_state_changing_requests_require_csrf(client):
     response = await client.post(
         "/api/v1/auth/register",
-        json={"email": "csrf@example.com", "full_name": "CSRF User", "password": "a-strong-password-123"},
+        json={
+            "email": "csrf@example.com",
+            "full_name": "CSRF User",
+            "password": "a-strong-password-123",
+        },
     )
     assert response.status_code == 403
 
@@ -112,7 +121,12 @@ async def test_duplicate_email_is_rejected(client):
         "password": "a-strong-password-123",
     }
     assert (await client.post("/api/v1/auth/register", json=payload, headers=headers)).status_code == 201
-    assert (await client.post("/api/v1/auth/register", json=payload, headers=headers)).status_code == 409
+    duplicate = await client.post(
+        "/api/v1/auth/register",
+        json=payload,
+        headers=headers,
+    )
+    assert duplicate.status_code == 409
 
 
 @pytest.mark.asyncio
