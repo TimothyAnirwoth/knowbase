@@ -66,8 +66,6 @@ async def test_create_upload_list_get_and_delete_document(client, tmp_path):
     assert document["original_filename"] == "getting-started.txt"
     assert document["size_bytes"] == len(b"Knowbase stores knowledge.")
     assert document["status"] == "uploaded"
-
-    stored_file = tmp_path / document["id"]  # storage key is owner UUID / document UUID
     assert list(tmp_path.rglob("*.txt"))
 
     listed = await client.get(
@@ -97,7 +95,7 @@ async def test_upload_rejects_invalid_file_content(client):
 
 @pytest.mark.asyncio
 async def test_documents_are_scoped_to_the_owner(client):
-    headers, knowledge_base_id = await create_account_and_knowledge_base(client)
+    _, knowledge_base_id = await create_account_and_knowledge_base(client)
     outsider = await client.post(
         "/api/v1/auth/register",
         json={
@@ -106,9 +104,7 @@ async def test_documents_are_scoped_to_the_owner(client):
             "password": "another-strong-password-123",
         },
     )
-    outsider_headers = {
-        "Authorization": f"Bearer {outsider.json()['access_token']}"
-    }
+    outsider_headers = {"Authorization": f"Bearer {outsider.json()['access_token']}"}
     response = await client.get(
         f"/api/v1/knowledge-bases/{knowledge_base_id}/documents",
         headers=outsider_headers,
