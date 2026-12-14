@@ -51,9 +51,13 @@ class Settings(BaseSettings):
             if self.secret_key == "local-development-only-change-me-before-deployment":
                 raise ValueError("SECRET_KEY must be explicitly configured in production")
             if len(self.secret_key) < 48 or len(set(self.secret_key)) < 12:
-                raise ValueError("Production SECRET_KEY must be at least 48 characters with high entropy")
+                raise ValueError(
+                    "Production SECRET_KEY must be at least 48 characters with high entropy"
+                )
             if "change-this-local-password" in self.database_url:
-                raise ValueError("DATABASE_URL must not use the local development password in production")
+                raise ValueError(
+                    "DATABASE_URL must not use the local development password in production"
+                )
         return self
 
 
