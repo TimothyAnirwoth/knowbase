@@ -41,9 +41,7 @@ def validate_file(filename: str, content_type: str, content: bytes) -> str:
         try:
             with ZipFile(BytesIO(content)) as archive:
                 names = archive.namelist()
-                valid_docx = (
-                    "[Content_Types].xml" in names and "word/document.xml" in names
-                )
+                valid_docx = "[Content_Types].xml" in names and "word/document.xml" in names
         except BadZipFile:
             valid_docx = False
         if not valid_docx:
