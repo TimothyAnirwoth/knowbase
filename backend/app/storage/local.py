@@ -20,6 +20,11 @@ class LocalStorage:
         async with aiofiles.open(path, "wb") as output:
             await output.write(content)
 
+    async def read(self, key: str) -> bytes:
+        path = self._path_for(key)
+        async with aiofiles.open(path, "rb") as source:
+            return await source.read()
+
     async def delete(self, key: str) -> None:
         path = self._path_for(key)
         if path.exists():
