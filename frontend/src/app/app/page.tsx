@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { api, signOut, tokenStore, type KnowledgeBase, type User } from "@/lib/api";
 
@@ -15,7 +15,7 @@ export default function DashboardPage() {
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState("");
 
-  async function load() {
+  const load = useCallback(async () => {
     try {
       const [me, items] = await Promise.all([api<User>("/auth/me"), api<KnowledgeBase[]>("/knowledge-bases")]);
       setUser(me); setBases(items);
