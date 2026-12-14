@@ -7,7 +7,6 @@ from sqlalchemy import and_, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.session import AsyncSessionFactory
-from app.ingestion.extractors import ExtractionError
 from app.ingestion.processing import process_document_content
 from app.models.document import Document
 from app.models.document_processing_job import DocumentProcessingJob
@@ -38,7 +37,7 @@ async def run_job(job_id: UUID, session: AsyncSession) -> None:
         job.error_message = None
         job.finished_at = datetime.now(UTC)
         await session.commit()
-    except (OSError, ExtractionError, ValueError):
+    except Exception:
         await session.rollback()
         job = await session.get(DocumentProcessingJob, job_id)
         document = await session.get(Document, job.document_id) if job else None
