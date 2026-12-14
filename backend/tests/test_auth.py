@@ -120,7 +120,12 @@ async def test_duplicate_email_is_rejected(client):
         "full_name": "Same User",
         "password": "a-strong-password-123",
     }
-    assert (await client.post("/api/v1/auth/register", json=payload, headers=headers)).status_code == 201
+    registration = await client.post(
+        "/api/v1/auth/register",
+        json=payload,
+        headers=headers,
+    )
+    assert registration.status_code == 201
     duplicate = await client.post(
         "/api/v1/auth/register",
         json=payload,
