@@ -17,7 +17,7 @@ export default function KnowledgeBasePage() {
   const [question, setQuestion] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(true);
-  const [sending, setSending] = useState(false);
+  const [sending, setSending] = useState(false);\n  const [preparingId, setPreparingId] = useState<string | null>(null);\n  const [indexedIds, setIndexedIds] = useState<Set<string>>(new Set());
   const [error, setError] = useState("");
 
   const load = useCallback(async () => {
@@ -43,10 +43,32 @@ export default function KnowledgeBasePage() {
     } catch (err) { setError(err instanceof Error ? err.message : "Upload failed"); }
   }
 
-  async function processDocument(documentId: string) {
-    setError("");
-    try { await api<Document>(`/documents/${documentId}/process`, { method: "POST" }); await load(); }
-    catch (err) { setError(err instanceof Error ? err.message : "Could not queue document"); }
+  async function prepareDocument(document: Document) {
+    setError(""); setPreparingId(document.id);
+    try {
+      let current = document;
+      if (current.status !== "ready") {
+        if (current.status !== "processing") {
+          current = await api<Document>(`/documents/${document.id}/process`, { method: "POST" });
+        }
+        for (let attempt = 0; attempt < 90 && current.status === "processing"; attempt += 1) {
+          await new Promise(resolve => setTimeout(resolve, 2000));
+          current = await api<Document>(`/documents/${document.id}`);
+          setDocuments(items => items.map(item => item.id === current.id ? current : item));
+        }
+        if (current.status !== "ready") {
+          throw new Error(current.status === "failed" ? current.error_message || "Document processing failed" : "Processing is taking longer than expected. Check the document status and try again.");
+        }
+      }
+      const result = await api<{ embedded_chunks: number; skipped_chunks: number }>(`/documents/${document.id}/embed`, { method: "POST" });
+      setIndexedIds(items => new Set(items).add(document.id));
+      setError(`Document ready for AI. Indexed ${result.embedded_chunks} chunks.`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not prepare document");
+    } finally {
+      setPreparingId(null);
+      await load();
+    }
   }
 
   async function openConversation(item: Conversation) {
@@ -85,7 +107,7 @@ export default function KnowledgeBasePage() {
         {error && <div className="error-box">{error}</div>}
         <div className="detail-grid"><section className="panel documents-panel"><div className="panel-heading"><div><span className="eyebrow">SOURCE MATERIAL</span><h2>Documents</h2></div><span className="count-pill">{documents.length} files</span></div>
           <form className="upload-zone" onSubmit={upload}><div className="upload-symbol">↑</div><strong>Add documents to your collection</strong><p>PDF, DOCX, TXT or Markdown · Up to 20 MB</p><label className="file-picker">Choose a file<input type="file" accept=".pdf,.docx,.txt,.md" onChange={e => setFile(e.target.files?.[0] || null)} /></label>{file && <span className="selected-file">{file.name}</span>}<button className="button button-primary" disabled={!file}>Upload document</button></form>
-          <div className="document-list">{documents.map(doc => <div className="document-row" key={doc.id}><span className="file-type">{doc.extension.toUpperCase()}</span><div className="document-info"><strong>{doc.original_filename}</strong><span>{(doc.size_bytes / 1024).toFixed(0)} KB · {new Date(doc.created_at).toLocaleDateString()}</span>{doc.error_message && <small className="error-text">{doc.error_message}</small>}</div><span className={`status status-${doc.status}`}>{doc.status}</span>{(doc.status === "uploaded" || doc.status === "failed") && <button className="small-button" onClick={() => void processDocument(doc.id)}>Process</button>}</div>)}{!busy && documents.length === 0 && <div className="empty-inline">No documents yet. Upload a file to begin.</div>}</div>
+          <div className="document-list">{documents.map(doc => <div className="document-row" key={doc.id}><span className="file-type">{doc.extension.toUpperCase()}</span><div className="document-info"><strong>{doc.original_filename}</strong><span>{(doc.size_bytes / 1024).toFixed(0)} KB · {new Date(doc.created_at).toLocaleDateString()}</span>{doc.error_message && <small className="error-text">{doc.error_message}</small>}</div><span className={`status status-${doc.status}`}>{doc.status}</span>{(doc.status !== "ready" || !indexedIds.has(doc.id)) && <button className="small-button" disabled={preparingId === doc.id} onClick={() => void prepareDocument(doc)}>{preparingId === doc.id ? "Preparing…" : doc.status === "ready" ? "Index for AI" : "Prepare for AI"}</button>}</div>)}{!busy && documents.length === 0 && <div className="empty-inline">No documents yet. Upload a file to begin.</div>}</div>
         </section>
         <section className="panel assistant-panel"><div className="panel-heading"><div><span className="eyebrow">GROUNDED AI</span><h2>Ask your knowledge</h2></div><button className="small-button" onClick={() => void newConversation()}>＋ New chat</button></div>
           <div className="chat-layout"><div className="chat-history">{conversations.map(item => <button key={item.id} onClick={() => void openConversation(item)} className={`chat-history-item ${conversation?.id === item.id ? "selected" : ""}`}>{item.title}</button>)}{conversations.length === 0 && <span className="muted tiny">Your conversations will appear here.</span>}</div>
