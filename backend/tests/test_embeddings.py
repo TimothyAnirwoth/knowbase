@@ -53,9 +53,7 @@ async def test_embedding_client_sorts_results_by_input_index(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_embedding_client_rejects_wrong_dimensions(monkeypatch):
-    MockAsyncClient.response_body = {
-        "data": [{"index": 0, "embedding": [0.1, 0.2]}]
-    }
+    MockAsyncClient.response_body = {"data": [{"index": 0, "embedding": [0.1, 0.2]}]}
     monkeypatch.setattr("app.ai.embeddings.httpx.AsyncClient", MockAsyncClient)
     client = OpenAIEmbeddingClient(api_key="test-key", model="test-model", dimensions=3)
 
