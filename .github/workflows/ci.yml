@@ -101,7 +101,7 @@ jobs:
       - name: Install frontend
         run: npm install
       - name: Dependency audit
-        run: npm audit --json || true
+        run: npm audit --audit-level=high
       - name: Lint
         run: npm run lint
       - name: Type check
