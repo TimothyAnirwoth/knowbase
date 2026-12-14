@@ -1,23 +1,20 @@
 import hashlib
 import uuid
-from datetime import UTC, datetime
 from io import BytesIO
 from pathlib import PurePath
 from typing import Annotated
 from zipfile import BadZipFile, ZipFile
 
 from fastapi import APIRouter, File, HTTPException, UploadFile, status
-from sqlalchemy import delete, select
+from sqlalchemy import select
 
 from app.api.dependencies import CurrentUser, SessionDep, StorageDep
 from app.core.config import get_settings
 from app.ingestion.chunking import chunk_text
-from app.ingestion.extractors import ExtractionError, extract_text
 from app.models.document import Document
-from app.models.document_chunk import DocumentChunk
+from app.models.document_processing_job import DocumentProcessingJob
 from app.models.knowledge_base import KnowledgeBase
 from app.schemas.document import DocumentChunkRead, DocumentRead
-from app.storage.local import LocalStorage
 
 router = APIRouter(tags=["documents"])
 ALLOWED_TYPES = {
@@ -155,53 +152,29 @@ async def get_document(document_id: uuid.UUID, session: SessionDep, user: Curren
     return await get_owned_document(document_id, session, user)
 
 
-@router.post("/documents/{document_id}/process", response_model=DocumentRead)
+@router.post(
+    "/documents/{document_id}/process",
+    response_model=DocumentRead,
+    status_code=status.HTTP_202_ACCEPTED,
+)
 async def process_document(
     document_id: uuid.UUID,
     session: SessionDep,
     user: CurrentUser,
-    storage: StorageDep,
 ) -> Document:
     document = await get_owned_document(document_id, session, user)
-    document.status = "processing"
-    document.error_message = None
-    await session.execute(delete(DocumentChunk).where(DocumentChunk.document_id == document.id))
-    await session.commit()
-
-    try:
-        binary = await storage.read(document.storage_key)
-        pages = extract_text(binary, document.extension)
-        settings = get_settings()
-        new_chunks: list[DocumentChunk] = []
-        for page_number, page_text in pages:
-            for content in chunk_text(
-                page_text, settings.chunk_size_chars, settings.chunk_overlap_chars
-            ):
-                new_chunks.append(
-                    DocumentChunk(
-                        document_id=document.id,
-                        chunk_index=len(new_chunks),
-                        content=content,
-                        page_number=page_number,
-                        character_count=len(content),
-                    )
-                )
-        if not new_chunks:
-            raise ExtractionError("No extractable text was found in this document")
-        session.add_all(new_chunks)
-        document.status = "ready"
-        document.extracted_at = datetime.now(UTC)
+    active_job = await session.scalar(
+        select(DocumentProcessingJob).where(
+            DocumentProcessingJob.document_id == document.id,
+            DocumentProcessingJob.status.in_(["queued", "processing"]),
+        )
+    )
+    if active_job is None:
+        session.add(DocumentProcessingJob(document_id=document.id, status="queued"))
+        document.status = "processing"
         document.error_message = None
         await session.commit()
-    except (OSError, ExtractionError, ValueError):
-        await session.rollback()
-        document = await get_owned_document(document_id, session, user)
-        document.status = "failed"
-        document.error_message = "Document processing failed. Check the file and try again."
-        await session.commit()
-        raise HTTPException(status_code=422, detail=document.error_message) from None
-
-    await session.refresh(document)
+        await session.refresh(document)
     return document
 
 
