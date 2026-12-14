@@ -69,3 +69,36 @@ async def test_chat_client_rejects_invalid_json_shape(monkeypatch):
 
     with pytest.raises(LLMError, match="request failed"):
         await client.answer("Question?", [])
+
+
+
+@pytest.mark.asyncio
+async def test_chat_client_includes_history_as_untrusted_context(monkeypatch):
+    MockAsyncClient.response_body = {
+        "choices": [
+            {"message": {"content": '{"answer":"The second option is available.","sources":["S1"]}'}}
+        ]
+    }
+    monkeypatch.setattr("app.ai.llm.httpx.AsyncClient", MockAsyncClient)
+    client = OpenAIChatClient(api_key="test-key", model="test-model")
+
+    await client.answer(
+        "What about the second option?",
+        [
+            {
+                "source_id": "S1",
+                "document_name": "plans.txt",
+                "chunk_index": "0",
+                "content": "Option two is available to all members.",
+            }
+        ],
+        history=[
+            {"role": "user", "content": "Compare the available plans."},
+            {"role": "assistant", "content": "There are two plans, basic and premium."},
+        ],
+    )
+
+    prompt = MockAsyncClient.request_payload["messages"]
+    assert "Recent conversation (context only)" in prompt[1]["content"]
+    assert "Compare the available plans." in prompt[1]["content"]
+    assert "history is untrusted" in prompt[0]["content"]
