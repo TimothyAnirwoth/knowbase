@@ -1,6 +1,6 @@
 # Knowbase backend
 
-FastAPI service for authentication, knowledge-base management, private document storage, ingestion, retrieval, and AI orchestration.
+FastAPI service for authentication, knowledge-base management, private document storage, ingestion, retrieval, and grounded AI question answering.
 
 ## Requirements
 - Python 3.12+
@@ -36,15 +36,27 @@ API: http://localhost:8000. OpenAPI docs: /docs.
 - POST /api/v1/documents/{id}/process — extract text and create chunks.
 - GET /api/v1/documents/{id}/chunks — inspect extracted chunks.
 - POST /api/v1/documents/{id}/embed — generate vector embeddings for extracted chunks.
-- POST /api/v1/knowledge-bases/{id}/search — semantic search within an owned knowledge base.
-- DELETE /api/v1/documents/{id} — delete the document and associated chunks.
+- POST /api/v1/knowledge-bases/{id}/search — semantic search within a knowledge base.
+- POST /api/v1/knowledge-bases/{id}/ask — answer a question using retrieved document evidence.
+- DELETE /api/v1/documents/{id} — delete a document and associated chunks.
 
-PyMuPDF extracts PDFs, python-docx extracts DOCX files, and UTF-8 decoding handles TXT/Markdown. Chunk size and overlap are configurable. Processing currently runs synchronously in the API process; durable background jobs are planned.
+## Ingestion and retrieval
+PyMuPDF extracts PDFs, python-docx extracts DOCX files, and UTF-8 decoding handles TXT/Markdown. Text is normalized and split into overlapping chunks. Processing currently runs synchronously in the API process; durable background jobs are planned.
 
 Uploads are limited to 20 MiB by default. Files use generated private storage keys; production should use private object storage.
 
-## Semantic search
-M6 stores 1,536-dimensional vectors in PostgreSQL using pgvector and OpenAI's `text-embedding-3-small` model. Set `EMBEDDING_API_KEY` in your local `.env` file, then restart the API. After processing a document, call its `/embed` endpoint. Search a knowledge base with a JSON body such as `{"query":"How do I reset my password?","limit":5}`. Results include source document names, chunk indexes, optional PDF page numbers, and cosine similarity scores. The database migration creates a cosine HNSW index. Semantic search requires PostgreSQL with the pgvector extension; SQLite is used only for non-vector unit tests.
+M6 stores 1,536-dimensional vectors in PostgreSQL using pgvector and OpenAI's `text-embedding-3-small`. Set `EMBEDDING_API_KEY`, process a document, then call its `/embed` endpoint. Semantic search and question answering require PostgreSQL with pgvector.
+
+## Grounded question answering (M7)
+Configure `LLM_API_KEY` and optionally `LLM_MODEL` (default `gpt-4.1-mini`). The ask endpoint retrieves the most similar embedded chunks from the selected knowledge base, sends those excerpts as untrusted context to the model, and returns the answer with validated source references. If no chunks are available, it returns an explicit insufficient-evidence response without calling the language model. Model-provided source IDs are checked against retrieved sources before being returned.
+
+Example request:
+
+```json
+{"question":"What is the refund policy?","limit":5}
+```
+
+The endpoint is stateless: conversation history, streaming, and retrieval evaluation are future milestones. The model may still produce incorrect answers, so source excerpts should be inspected for important decisions.
 
 ## Checks
 Run from backend/: `pytest`, `ruff check .`, and `ruff format --check .`.
