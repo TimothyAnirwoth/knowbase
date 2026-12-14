@@ -4,7 +4,7 @@ from datetime import UTC, datetime
 from fastapi import APIRouter, HTTPException, status
 from sqlalchemy import func, select
 
-from app.ai.embeddings import EmbeddingError, OpenAIEmbeddingClient
+from app.ai.embeddings import EmbeddingError
 from app.api.dependencies import CurrentUser, EmbeddingsDep, SessionDep
 from app.core.config import get_settings
 from app.models.document import Document
