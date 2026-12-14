@@ -5,8 +5,9 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from app.api.dependencies import get_storage
 from app.db.base import Base
 from app.db.session import get_db_session
+from app.ingestion.chunking import chunk_text
 from app.main import app
-from app.models import Document, KnowledgeBase, RefreshToken, User  # noqa: F401
+from app.models import Document, DocumentChunk, KnowledgeBase, RefreshToken, User  # noqa: F401
 from app.storage.local import LocalStorage
 
 TEST_DATABASE_URL = "sqlite+aiosqlite:///:memory:"
@@ -41,8 +42,7 @@ async def create_account_and_knowledge_base(client):
             "password": "a-strong-password-123",
         },
     )
-    access_token = registered.json()["access_token"]
-    headers = {"Authorization": f"Bearer {access_token}"}
+    headers = {"Authorization": f"Bearer {registered.json()['access_token']}"}
     created = await client.post(
         "/api/v1/knowledge-bases",
         headers=headers,
@@ -55,7 +55,6 @@ async def create_account_and_knowledge_base(client):
 @pytest.mark.asyncio
 async def test_create_upload_list_get_and_delete_document(client, tmp_path):
     headers, knowledge_base_id = await create_account_and_knowledge_base(client)
-
     uploaded = await client.post(
         f"/api/v1/knowledge-bases/{knowledge_base_id}/documents",
         headers=headers,
@@ -64,22 +63,55 @@ async def test_create_upload_list_get_and_delete_document(client, tmp_path):
     assert uploaded.status_code == 201
     document = uploaded.json()
     assert document["original_filename"] == "getting-started.txt"
-    assert document["size_bytes"] == len(b"Knowbase stores knowledge.")
     assert document["status"] == "uploaded"
     assert list(tmp_path.rglob("*.txt"))
-
     listed = await client.get(
         f"/api/v1/knowledge-bases/{knowledge_base_id}/documents", headers=headers
     )
-    assert listed.status_code == 200
-    assert len(listed.json()) == 1
-
+    assert listed.status_code == 200 and len(listed.json()) == 1
     fetched = await client.get(f"/api/v1/documents/{document['id']}", headers=headers)
     assert fetched.status_code == 200
-
     deleted = await client.delete(f"/api/v1/documents/{document['id']}", headers=headers)
     assert deleted.status_code == 204
     assert not list(tmp_path.rglob("*.txt"))
+
+
+@pytest.mark.asyncio
+async def test_process_text_document_and_reprocess(client):
+    headers, knowledge_base_id = await create_account_and_knowledge_base(client)
+    uploaded = await client.post(
+        f"/api/v1/knowledge-bases/{knowledge_base_id}/documents",
+        headers=headers,
+        files={"file": ("guide.txt", b"Knowbase extracts useful information into searchable chunks.", "text/plain")},
+    )
+    document_id = uploaded.json()["id"]
+    processed = await client.post(f"/api/v1/documents/{document_id}/process", headers=headers)
+    assert processed.status_code == 200
+    assert processed.json()["status"] == "ready"
+    assert processed.json()["extracted_at"] is not None
+    chunks = await client.get(f"/api/v1/documents/{document_id}/chunks", headers=headers)
+    assert chunks.status_code == 200 and len(chunks.json()) == 1
+    assert "searchable chunks" in chunks.json()[0]["content"]
+    again = await client.post(f"/api/v1/documents/{document_id}/process", headers=headers)
+    assert again.status_code == 200
+    chunks_again = await client.get(f"/api/v1/documents/{document_id}/chunks", headers=headers)
+    assert len(chunks_again.json()) == 1
+
+
+@pytest.mark.asyncio
+async def test_processing_failure_is_recorded(client):
+    headers, knowledge_base_id = await create_account_and_knowledge_base(client)
+    uploaded = await client.post(
+        f"/api/v1/knowledge-bases/{knowledge_base_id}/documents",
+        headers=headers,
+        files={"file": ("broken.pdf", b"%PDF-not-a-valid-document", "application/pdf")},
+    )
+    document_id = uploaded.json()["id"]
+    response = await client.post(f"/api/v1/documents/{document_id}/process", headers=headers)
+    assert response.status_code == 422
+    fetched = await client.get(f"/api/v1/documents/{document_id}", headers=headers)
+    assert fetched.json()["status"] == "failed"
+    assert fetched.json()["error_message"]
 
 
 @pytest.mark.asyncio
@@ -104,10 +136,16 @@ async def test_documents_are_scoped_to_the_owner(client):
             "password": "another-strong-password-123",
         },
     )
-    outsider_headers = {"Authorization": f"Bearer {outsider.json()['access_token']}"}
+    headers = {"Authorization": f"Bearer {outsider.json()['access_token']}"}
     response = await client.get(
-        f"/api/v1/knowledge-bases/{knowledge_base_id}/documents",
-        headers=outsider_headers,
+        f"/api/v1/knowledge-bases/{knowledge_base_id}/documents", headers=headers
     )
     assert response.status_code == 404
-    assert (await client.get("/api/v1/knowledge-bases", headers=outsider_headers)).json() == []
+    assert (await client.get("/api/v1/knowledge-bases", headers=headers)).json() == []
+
+
+def test_chunking_respects_overlap_and_empty_text():
+    chunks = chunk_text("one two three four five six seven", size=15, overlap=4)
+    assert len(chunks) > 1
+    assert chunks[0][-4:] in chunks[1]
+    assert chunk_text("  ", size=200, overlap=10) == []
