@@ -17,7 +17,9 @@ export default function KnowledgeBasePage() {
   const [question, setQuestion] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(true);
-  const [sending, setSending] = useState(false);\n  const [preparingId, setPreparingId] = useState<string | null>(null);\n  const [indexedIds, setIndexedIds] = useState<Set<string>>(new Set());
+  const [sending, setSending] = useState(false);
+  const [preparingId, setPreparingId] = useState<string | null>(null);
+  const [indexedIds, setIndexedIds] = useState<Set<string>>(new Set());
   const [error, setError] = useState("");
 
   const load = useCallback(async () => {
