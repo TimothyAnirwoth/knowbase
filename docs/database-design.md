@@ -9,14 +9,13 @@ Implemented tables are tracked by Alembic migrations; planned entities will be a
 | refresh_tokens | Hashed, revocable refresh-token records |
 | knowledge_bases | User-owned document collections |
 | documents | Original file metadata, private storage key, and ingestion state |
-| document_chunks | Ordered extracted text segments with optional source page number |
+| document_chunks | Ordered extracted text segments, source page, and optional 1,536-dimensional embedding |
 
 ## Planned entities
 | Entity | Purpose |
 |---|---|
 | knowledge_base_members | Membership and role assignments |
-| embedding records | Vector representation associated with a chunk and embedding model |
-| ingestion_jobs | Durable background processing state, attempts, and safe error information |
+ | ingestion_jobs | Durable background processing state, attempts, and safe error information |
 | conversations | A user's conversation within a knowledge base |
 | messages | User questions and assistant responses |
 | message_sources | Links an answer to the chunks used as evidence |
@@ -35,7 +34,8 @@ Implemented tables are tracked by Alembic migrations; planned entities will be a
 - Add indexes for foreign keys, ownership lookups, document status, and conversation ordering.
 - Keep original file binaries outside PostgreSQL; store private storage keys in document records.
 - Record extraction and embedding model versions to support reprocessing.
-- Configure pgvector dimensions explicitly after selecting the embedding model.
+- The current vector column uses 1,536 dimensions for OpenAI `text-embedding-3-small`; changing dimensions requires a coordinated migration and model update.
+- Use a cosine HNSW index for approximate nearest-neighbor retrieval.
 - Apply authorization filters before vector similarity search.
 - Avoid storing plaintext passwords, refresh tokens, or provider secrets.
 
