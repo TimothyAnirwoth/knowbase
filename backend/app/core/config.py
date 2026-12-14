@@ -21,6 +21,8 @@ class Settings(BaseSettings):
         default="local-development-only-change-me-before-deployment",
         min_length=32,
     )
+    access_token_expire_minutes: int = Field(default=15, gt=0, le=60)
+    refresh_token_expire_days: int = Field(default=7, gt=0, le=90)
 
 
 @lru_cache
