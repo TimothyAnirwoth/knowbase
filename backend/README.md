@@ -4,7 +4,7 @@ FastAPI service for authentication, knowledge-base management, private document 
 
 ## Requirements
 - Python 3.12+
-- PostgreSQL 16 with pgvector (root Docker Compose setup)
+- PostgreSQL 16 with pgvector
 
 ## Local setup
 From the repository root:
@@ -14,7 +14,6 @@ cp .env.example .env
 docker compose up -d db
 cd backend
 python -m venv .venv
-# Activate the virtual environment, then:
 pip install -e ".[dev]"
 alembic upgrade head
 uvicorn app.main:app --reload
@@ -22,43 +21,32 @@ uvicorn app.main:app --reload
 
 API: http://localhost:8000. OpenAPI docs: /docs.
 
-## Authentication endpoints
-- POST /api/v1/auth/register — create an account and receive tokens.
-- POST /api/v1/auth/login — verify credentials and receive tokens.
-- POST /api/v1/auth/refresh — rotate a refresh token.
-- POST /api/v1/auth/logout — revoke a refresh token.
-- GET /api/v1/auth/me — return the authenticated account (Bearer access token).
-
-## Knowledge-base endpoints
+## Endpoints
+- POST /api/v1/auth/register — create an account.
+- POST /api/v1/auth/login — authenticate.
+- POST /api/v1/auth/refresh — rotate refresh token.
+- POST /api/v1/auth/logout — revoke refresh token.
+- GET /api/v1/auth/me — current account.
 - POST /api/v1/knowledge-bases — create a knowledge base.
-- GET /api/v1/knowledge-bases — list the current user's knowledge bases.
+- GET /api/v1/knowledge-bases — list owned knowledge bases.
 - GET /api/v1/knowledge-bases/{id} — read an owned knowledge base.
-
-## Document endpoints
-- POST /api/v1/knowledge-bases/{id}/documents — upload a PDF, DOCX, TXT, or Markdown file.
-- GET /api/v1/knowledge-bases/{id}/documents — list documents in an owned knowledge base.
+- POST /api/v1/knowledge-bases/{id}/documents — upload PDF, DOCX, TXT, or Markdown.
+- GET /api/v1/knowledge-bases/{id}/documents — list documents.
 - GET /api/v1/documents/{id} — read document metadata.
-- DELETE /api/v1/documents/{id} — delete the document and its stored binary.
+- POST /api/v1/documents/{id}/process — extract text and create chunks.
+- GET /api/v1/documents/{id}/chunks — inspect extracted chunks.
+- DELETE /api/v1/documents/{id} — delete the document and associated chunks.
 
-Uploads are limited to 20 MiB by default. File extension, declared media type, and basic file structure are checked. Files are stored outside the public web root using generated storage keys; user-provided filenames are metadata only. The local filesystem adapter is intended for development. Production deployment should use private object storage.
+PyMuPDF extracts PDFs, python-docx extracts DOCX files, and UTF-8 decoding handles TXT/Markdown. Chunk size and overlap are configurable. Processing currently runs synchronously in the API process; durable background jobs are planned.
+
+Uploads are limited to 20 MiB by default. Files use generated private storage keys; production should use private object storage.
 
 ## Checks
-Run from backend/:
-
-```bash
-pytest
-ruff check .
-ruff format --check .
-```
+Run from backend/: `pytest`, `ruff check .`, and `ruff format --check .`.
 
 ## Migrations
-```bash
-alembic upgrade head
-alembic revision --autogenerate -m "describe schema change"
-```
+Run `alembic upgrade head`. Import new SQLAlchemy model modules in Alembic's env.py before generating migrations.
 
-Import new SQLAlchemy model modules in Alembic's env.py before generating migrations.
-
-## Health endpoints
-- GET /health and /api/v1/health: process liveness.
+## Health
+- GET /health and /api/v1/health: liveness.
 - GET /health/ready and /api/v1/health/ready: database readiness.
