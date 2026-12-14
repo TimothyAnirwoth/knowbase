@@ -1,4 +1,5 @@
 import hashlib
+from typing import Annotated
 import uuid
 from io import BytesIO
 from pathlib import PurePath
@@ -67,7 +68,7 @@ async def upload_document(
     session: SessionDep,
     user: CurrentUser,
     storage: StorageDep,
-    file: UploadFile = File(...),
+    file: Annotated[UploadFile, File()],
 ) -> Document:
     knowledge_base = await session.scalar(
         select(KnowledgeBase).where(
