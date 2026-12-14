@@ -54,8 +54,20 @@ def set_session_cookies(response: Response, user_id: uuid.UUID, refresh_token: s
 
 def clear_session_cookies(response: Response) -> None:
     options = cookie_options()
-    response.delete_cookie(ACCESS_COOKIE, path="/", secure=options["secure"], httponly=True, samesite="lax")
-    response.delete_cookie(REFRESH_COOKIE, path="/", secure=options["secure"], httponly=True, samesite="lax")
+    response.delete_cookie(
+        ACCESS_COOKIE,
+        path="/",
+        secure=options["secure"],
+        httponly=True,
+        samesite="lax",
+    )
+    response.delete_cookie(
+        REFRESH_COOKIE,
+        path="/",
+        secure=options["secure"],
+        httponly=True,
+        samesite="lax",
+    )
 
 
 async def issue_refresh_token(
@@ -92,7 +104,11 @@ async def get_csrf_token(request: Request, response: Response) -> dict[str, str]
 
 
 @router.post("/register", status_code=status.HTTP_201_CREATED)
-async def register(payload: RegisterRequest, session: SessionDep, response: Response) -> dict[str, bool]:
+async def register(
+    payload: RegisterRequest,
+    session: SessionDep,
+    response: Response,
+) -> dict[str, bool]:
     user = User(
         email=str(payload.email).lower(),
         full_name=payload.full_name,
@@ -106,7 +122,10 @@ async def register(payload: RegisterRequest, session: SessionDep, response: Resp
         return {"authenticated": True}
     except IntegrityError:
         await session.rollback()
-        raise HTTPException(status_code=409, detail="An account with this email already exists") from None
+        raise HTTPException(
+            status_code=409,
+            detail="An account with this email already exists",
+        ) from None
 
 
 @router.post("/login")
@@ -127,7 +146,9 @@ async def refresh(request: Request, response: Response, session: SessionDep) -> 
     if not raw_token:
         raise HTTPException(status_code=401, detail="Refresh session is missing")
     record = await session.scalar(
-        select(RefreshToken).where(RefreshToken.token_hash == hash_refresh_token(raw_token)).with_for_update()
+        select(RefreshToken)
+        .where(RefreshToken.token_hash == hash_refresh_token(raw_token))
+        .with_for_update()
     )
     if record is None:
         raise HTTPException(status_code=401, detail="Invalid refresh session")
