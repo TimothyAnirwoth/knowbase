@@ -23,15 +23,15 @@ export default function DashboardPage() {
       tokenStore.clear(); router.replace("/login");
       setError(err instanceof Error ? err.message : "Unable to load workspace");
     } finally { setBusy(false); }
-  }
-  useEffect(() => { if (!tokenStore.hasSession()) router.replace("/login"); else void load(); }, [router]);
+  }, [router]);
+  useEffect(() => { if (!tokenStore.hasSession()) router.replace("/login"); else void load(); }, [load, router]);
 
   async function createBase(event: React.FormEvent) {
-    event.preventDefault(); setError("");
+    event.preventDefault(); setError(""); setCreating(true);
     try {
       const item = await api<KnowledgeBase>("/knowledge-bases", { method: "POST", body: JSON.stringify({ name, description: description || null }) });
       router.push(`/app/knowledge-bases/${item.id}`);
-    } catch (err) { setError(err instanceof Error ? err.message : "Could not create knowledge base"); }
+    } catch (err) { setError(err instanceof Error ? err.message : "Could not create knowledge base"); setCreating(false); }
   }
 
   return (
