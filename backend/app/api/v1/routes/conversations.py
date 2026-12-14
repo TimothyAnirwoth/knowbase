@@ -17,6 +17,7 @@ from app.schemas.conversations import (
 )
 
 router = APIRouter(tags=["conversations"])
+MAX_CONTEXT_MESSAGES = 8
 
 
 async def get_owned_conversation(
@@ -124,6 +125,16 @@ async def send_message(
     llm: LLMDep,
 ) -> ConversationMessageResponse:
     conversation = await get_owned_conversation(session, conversation_id, user.id)
+    previous = await session.scalars(
+        select(Message)
+        .where(Message.conversation_id == conversation.id)
+        .order_by(Message.created_at.desc(), Message.id.desc())
+        .limit(MAX_CONTEXT_MESSAGES)
+    )
+    history = [
+        {"role": message.role, "content": message.content}
+        for message in reversed(previous.all())
+    ]
     answer = await ask_knowledge_base(
         conversation.knowledge_base_id,
         AskRequest(question=payload.question, limit=payload.limit),
@@ -131,6 +142,7 @@ async def send_message(
         user,
         embeddings,
         llm,
+        history=history,
     )
     user_message = Message(
         conversation_id=conversation.id,
